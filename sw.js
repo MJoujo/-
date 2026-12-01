@@ -1,6 +1,6 @@
-/* ボキバトル service worker  ver bb2ecd8606 */
-const VER="bb2ecd8606",CORE="core-"+VER,IMG="img-v1",LIB="lib-v1";
-self.addEventListener("install",e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(["./","index.html","manifest.webmanifest","img/icon-192.png"].concat(["js/app1.bb2ecd8606.js", "css/app1.bb2ecd8606.css"]))).catch(()=>{}))});
+/* ボキバトル service worker  ver 7d8e84ab1a */
+const VER="7d8e84ab1a",CORE="core-"+VER,IMG="img-v1",LIB="lib-v1";
+self.addEventListener("install",e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(["./","index.html","manifest.webmanifest","img/icon-192.png"].concat(["js/app1.7d8e84ab1a.js", "css/app1.7d8e84ab1a.css"]))).catch(()=>{}))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("core-")&&k!==CORE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener("message",e=>{if(e.data==="skip")self.skipWaiting()});
 self.addEventListener("periodicsync",e=>{if(e.tag==="nag")e.waitUntil(nag())});

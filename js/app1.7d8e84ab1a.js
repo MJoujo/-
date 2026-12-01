@@ -2073,9 +2073,9 @@ function dqMat(P,refs,hl){
   return refs.map(i=>`<div class="dqmi"><b>${i}.</b>${M[i]}</div>`).join("")}
 function dqSteps(P){
   const pct=P.pct,np=100-pct,eq=P.C+P.CS+P.RE0,nci0=eq*np/100,am=P.gw/10,nciNI=P.NI*np/100,dp=P.DIV*pct/100,dn=P.DIV-dp,bad=P.AR*2/100,un=P.INV*P.rate/100,gain=P.LS-P.LB;
-  const out=[],ADJ=[];let first=0;
+  const out=[],ADJ=[];let first=0,lastL=0;
   const Z=(st,refs,hl)=>{const d={no:st,mat:dqMat(P,refs,hl),first:first!==st};first=st;return d};
-  const add=(s,st,refs,hl)=>{s.dm=Z(st,refs,hl);s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
+  const add=(s,st,refs,hl)=>{if(st!==lastL){lastL=st;const t=!(P.y2&&st===1)&&dqLessonTalk(P.y2?2:1,st,P.y2?DQ2_PROC:DQ_PROC);if(t)out.push(t)}s.dm=Z(st,refs,hl);s.dm.y=P.y2?2:1;s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
   const talk=(kind,o,line)=>out.push(Object.assign(TALK([["tencho",line,"nikkori"]],null),{dq:Object.assign({kind},o)}));
   talk("sheet",{mat:dqMat(P,[1,2,3,4,5,6])},"今日は本番形式の大問だよ。いきなり表を埋めようとしないで、まずは資料と表を全体からながめるんだ。");
   talk("map",{cur:1},"連結はね、<b>解く順番</b>がいちばん大事さね。この順に1つずつ片づけていけば、どんなに長い問題でもこわくないよ。");
@@ -2127,6 +2127,7 @@ function dqTalkRender(s,body,chk){
   let main="";
   if(d.kind==="sheet")main=`<div class="dqpp big"><div class="dqph">大問 連結精算表 <small>(単位:千円)</small></div><div class="dqsub">次の資料にもとづいて、${d.lead||"連結第1年度(X1年4月1日〜X2年3月31日)"}の連結精算表を作成しなさい。</div>${d.mat}<div class="dqsub">【連結精算表】</div>${dqSheetHTML(d.ind,null,"ind",d.rows)}</div>`;
   if(d.kind==="map")main=`<div class="dqmap">${PR.map(([n,sub,rf],i)=>`<div class="dqmr ${i+1===d.cur?"cur":""}" style="animation-delay:${i*.08}s"><b>${"①②③④⑤⑥⑦⑧"[i]}</b><span>${n}${sub?`<small>${sub}</small>`:""}</span><em>${rf}</em></div>`).join("")}</div>`;
+  if(d.kind==="lesson"){const L=DQL[d.y][d.no];main=`<div class="dqst">${PR.map((_,i)=>`<i class="${i+1<d.no?"on":i+1===d.no?"cur":""}"></i>`).join("")}</div><div class="dqzt">${"①②③④⑤⑥⑦⑧"[d.no-1]} ${PR[d.no-1][0]}<small> ・ ミニ授業</small></div><div class="rdcard dqcard"><div class="rdcn">📇 ポイント</div><div class="rdcd">${L.t}</div>${L.f.length?`<div class="rdcn" style="margin-top:8px">✍️ 仕訳の形</div>${dqFormHTML(L.f)}`:""}</div>`}
   if(d.kind==="tt")main=`<div class="dqzt">🗓 タイムテーブル</div><div class="dqpp">${dqTT(d.tt,d.upto)}</div>`;
   if(d.kind==="fill")main=`<div class="dqst">${PR.map((_,i)=>`<i class="${i+1<=d.to?"on":""}"></i>`).join("")}</div><div class="dqzt">${d.end?"🎉 修正・消去欄 完成":"📋 精算表にもどる"}</div><div class="dqpp">${dqSheetHTML(null,d.adj,"adj",d.rows)}</div>`;
   body.innerHTML=`<div class="rdtag">📜 大問チャレンジ</div>${main}<div class="rdl">${castFace(w,f)}<div class="rdbb"></div></div>`;
@@ -2137,6 +2138,70 @@ function dqTalkRender(s,body,chk){
   chk.onclick=()=>{se("key","IN");if(!tw.done){tw.skip();return}rdNext()};
 }
 function dqHas(){return!!(REC.dmSave&&REC.dmSave.P)}
+/* ===== 大問:A ミニ授業 / B 段階ヒント / D まちがえ方の診断 ===== */
+const DQ_SIGN=`<div class="dqsg"><div><b>借で+ 貸で−</b><small>資産・費用</small></div><div><b>貸で+ 借で−</b><small>負債・純資産・収益</small></div></div>`;
+const DQL={1:{
+  1:{l:"まずは開始仕訳。P社が払ったお金(子会社株式)と、S社の資本を消し合うよ。",t:"子会社株式(P社の投資)と、S社の資本のうちP社のぶんを消し合う。その差が<b>のれん</b>。S社の資本のうち他の株主のぶんは<b>非支配株主持分</b>になる。",f:[[["資本金","資本剰余金","利益剰余金","のれん"],["子会社株式","非支配株主持分"]]]},
+  2:{l:"次は、のれんの償却。毎年少しずつ費用にしていくんだ。",t:"のれんは、のれんの金額 ÷ 償却年数 を毎年<b>のれん償却</b>(費用)にする。",f:[[["のれん償却"],["のれん"]]]},
+  3:{l:"S社のもうけを、P社のぶんと他の株主のぶんに分けるよ。",t:"S社の当期純利益のうち、非支配株主のぶんは親会社のものじゃない。だから<b>非支配株主に帰属する当期純利益</b>に振り替える。",f:[[["非支配株主に帰属する当期純利益"],["非支配株主持分"]]]},
+  4:{l:"S社が配当したお金は、グループの中でお金が動いただけ。消すよ。",t:"P社のぶん → P社の<b>受取配当金</b>を消す。非支配株主のぶん → <b>非支配株主持分</b>を減らす。",f:[[["受取配当金","非支配株主持分"],["剰余金の配当"]]]},
+  5:{l:"P社とS社の間の売り買いや貸し借りは、外から見たらなかったのと同じさね。",t:"グループ内の取引は、<b>同じ金額を左右で消し合う</b>。売上と仕入、売掛金と買掛金、貸付金と借入金、受取利息と支払利息がペア。",f:[[["売上高"],["売上原価"]],[["買掛金","借入金"],["売掛金","貸付金"]],[["受取利息"],["支払利息"]]]},
+  6:{l:"消した売掛金に、貸倒引当金がかかってたね。それも要らなくなるよ。",t:"消した売掛金 × 設定率 のぶん、<b>貸倒引当金を減らし</b>、繰入(費用)も減らす。",f:[[["貸倒引当金"],["貸倒引当金繰入"]]]},
+  7:{l:"S社の在庫や土地に、P社が乗せたもうけが残っている。まだグループの外に売れてないもうけは消すんだよ。",t:"商品:期末商品 × 利益率 = 未実現利益。土地:売った値段 − 帳簿価額。どちらも<b>もうけを消して、資産を元の値段に戻す</b>。",f:[[["売上原価"],["商品"]],[["土地売却益"],["土地"]]]},
+  8:{l:"最後に、科目ごとに足し引きして連結の数字を出すよ。足すか引くかは科目のグループで決まる。",t:"<b>P社 + S社</b> に、修正・消去欄を足し引きする。"+DQ_SIGN,f:[]}},
+ 2:{
+  2:{l:"タイムテーブルの前期末の列を見て、開始仕訳を書くよ。",t:"開始仕訳は、<b>前の年までの連結の仕訳を全部まとめたもの</b>。前の年の損益の科目(のれん償却など)は全部「利益剰余金」になる。<br>利益剰余金 = 前期末の利益剰余金 − 増えたぶん × P社の持分 + のれん償却",f:[[["資本金","資本剰余金","利益剰余金","のれん"],["子会社株式","非支配株主持分"]]]},
+  3:{l:"ここからは当期の仕訳。まずは当期1年分ののれん償却だよ。",t:"当期の償却は<b>1年分だけ</b>。前の年の分は開始仕訳に入っているからね。",f:[[["のれん償却"],["のれん"]]]},
+  4:{l:"当期のS社のもうけを、非支配株主のぶんだけ振り替えるよ。",t:"<b>当期の</b>当期純利益 × 非支配株主の持分。",f:[[["非支配株主に帰属する当期純利益"],["非支配株主持分"]]]},
+  5:{l:"当期の配当を修正するよ。1年目と同じ形さね。",t:"P社のぶん → 受取配当金を消す。非支配株主のぶん → 非支配株主持分を減らす。",f:[[["受取配当金","非支配株主持分"],["剰余金の配当"]]]},
+  6:{l:"グループ内の売り買いと、売掛金・買掛金を消すよ。",t:"<b>同じ金額を左右で消し合う</b>。",f:[[["売上高"],["売上原価"]],[["買掛金"],["売掛金"]]]},
+  7:{l:"2年目のいちばんの山場。期首と期末で、向きが逆になるよ。",t:"<b>期首</b>の在庫のもうけ → 当期に売れて実現した → 売上原価を<b>減らす</b>。<br><b>期末</b>の在庫のもうけ → まだ売れてない → 売上原価を<b>増やす</b>。",f:[[["利益剰余金"],["売上原価"]],[["売上原価"],["商品"]]]},
+  8:{l:"最後に、科目ごとに足し引きして連結の数字を出すよ。",t:"<b>P社 + S社</b> に、修正・消去欄を足し引きする。"+DQ_SIGN,f:[]}}};
+function dqLessonTalk(y,no,proc){const L=DQL[y]&&DQL[y][no];if(!L)return null;
+  return Object.assign(TALK([["tencho",L.l,"nikkori"]],null),{dq:{kind:"lesson",no,y,proc}})}
+function dqFormHTML(f){return f.map(([L,R])=>`<div class="dqfm"><div><small>借方</small>${L.map(a=>`<span>${a}</span>`).join("")}</div><div><small>貸方</small>${R.map(a=>`<span>${a}</span>`).join("")}</div></div>`).join("")}
+/* B:段階ヒント */
+function dqTblParse(row){const P=row[1],S=row[2],adj=String(row[3]||"").match(/[借貸][\d,]+/g)||[];return{P:+P||0,S:+S||0,adj:adj.map(x=>({sd:x[0]==="借"?"L":"R",v:+x.slice(1).replace(/,/g,"")}))}}
+function dqPlusL(row){const c=row[4];if(!c||typeof c!=="object")return null;const {P,S,adj}=dqTblParse(row);const net=adj.reduce((t,a)=>t+(a.sd==="L"?a.v:-a.v),0);return P+S+net===c.a?true:P+S-net===c.a?false:null}
+function dqHints(s){const y=s.dm.y||1,L=(DQL[y]||{})[s.dm.no]||{};const h=[];
+  h.push(s.t==="tbl"&&s.cols[3]==="修正・消去"?"表の<b>P社・S社・修正・消去</b>の列を使うよ。まずP社とS社を足してごらん。":s.dm.mat?"資料の<b>マーカーが引いてある数字</b>を使うよ。ほかの数字は、いまは気にしなくていい。":"表の数字を使うよ。");
+  h.push(L.t||"");
+  if(s.t==="calc")h.push(`式はこうなるよ:<br><b>${String(s.ex||"").replace(/=[^=]*$/,"= ?")}</b>`);
+  else if(s.t==="jr")h.push(`仕訳の形はこう:<br>借方 <b>${s.L.map(x=>x[0]).join("・")}</b> / 貸方 <b>${s.R.map(x=>x[0]).join("・")}</b><br>あとは金額を入れるだけ。`);
+  else if(s.t==="tbl"&&s.cols[3]==="修正・消去")h.push(s.rows.filter(r=>r[4]&&typeof r[4]==="object").map(r=>{const {P,S,adj}=dqTblParse(r),pl=dqPlusL(r);return`${r[0]}:${yn(P)} + ${yn(S)}${adj.map(a=>` ${(a.sd==="L")===pl?"+":"−"} ${yn(a.v)}`).join("")} = ?`}).join("<br>"));
+  else h.push(`途中の式:<br><b>${String(s.ex||"").replace(/=\s*[\d,]+/g,"= ?")}</b>`);
+  return h.filter(Boolean)}
+function dqHintMount(s,body){if(!s.dm||body.querySelector(".dqhw"))return;const hs=dqHints(s);if(!hs.length)return;let k=0;
+  const at=body.querySelector(".dqz")||body.querySelector(".rdtag");
+  at.insertAdjacentHTML("afterend",`<div class="dqhw"><button class="dqhb" type="button">💡 ヒント <small>(1/${hs.length})</small></button><div class="dqhx"></div></div>`);
+  const b=body.querySelector(".dqhb"),x=body.querySelector(".dqhx");
+  b.onclick=()=>{if(k>=hs.length)return;RD.hintUsed=1;s._hint=1;se("key","IN");
+    x.insertAdjacentHTML("beforeend",`<div class="rdl dqhl2">${castFace("tencho",k<2?"nikkori":"tsujo")}<div class="rdbb">${hs[k]}</div></div>`);k++;
+    b.innerHTML=k>=hs.length?"💡 ヒントはここまで":`💡 もっとヒント <small>(${k+1}/${hs.length})</small>`;b.disabled=k>=hs.length;s._hk=k};
+  const n=s._hk||0;s._hk=0;for(let i=0;i<n;i++)b.onclick();}
+/* D:まちがえ方に合わせたひとこと */
+function dqDiag(s,v){const y=s.dm.y||1,tip=((DQL[y]||{})[s.dm.no]||{}).t||"";
+  try{
+  if(s.t==="calc"){const L=calcMistakes(s),i=myMistake(s,v,L);
+    if(i>=0)return`もしかして、<b>${L[i].t}</b>んじゃないかい? 式は <b>${String(s.ex).replace(/=[^=]*$/,"")}</b> だよ。`;
+    return`惜しいね。使う数字はマーカーのところ。式は <b>${String(s.ex).replace(/=[^=]*$/,"")}</b> さね。`}
+  if(s.t==="jr"){const uL=[],uR=[];for(let i=0;i<(v||[]).length;i+=2){const a=v[i]&&v[i].v,m=+(v[i+1]&&v[i+1].v);if(!a)continue;(v[i].sd==="L"?uL:uR).push([a,m])}
+    const nm=a=>a.map(x=>x[0]).sort().join(),cL=s.L.map(x=>x[0]),cR=s.R.map(x=>x[0]);
+    if(nm(uL)===nm(s.R)&&nm(uR)===nm(s.L))return`<b>借方と貸方が逆</b>になってるよ。${cL.join("・")}は借方(左)、${cR.join("・")}は貸方(右)さね。`;
+    const wrongSide=uL.find(x=>cR.includes(x[0]))||uR.find(x=>cL.includes(x[0]));if(wrongSide)return`「${wrongSide[0]}」は${cL.includes(wrongSide[0])?"借方(左)":"貸方(右)"}に書くんだよ。`;
+    const extra=[...uL,...uR].find(x=>!cL.includes(x[0])&&!cR.includes(x[0]));if(extra)return`「${extra[0]}」はこの仕訳では使わないよ。使うのは ${[...cL,...cR].join("・")} さね。`;
+    const bad=[...uL,...uR].find(x=>{const c=[...s.L,...s.R].find(z=>z[0]===x[0]);return c&&c[1]!==x[1]});if(bad){const c=[...s.L,...s.R].find(z=>z[0]===bad[0]);return`科目はあってる!「${bad[0]}」の金額がちがうよ。${c[1]===bad[1]*2||bad[1]===c[1]*2?"半分や2倍になってないかい?":"資料の数字をもう一度見てごらん。"}`}
+    return"仕訳の形をもう一度たしかめよう。💡ヒントの3つめに形がのってるよ。"}
+  if(s.t==="tbl"){const out=[];s.rows.forEach((r,ri)=>r.forEach((c,ci)=>{if(!c||typeof c!=="object")return;const got=v&&v[ri+"-"+ci];if(Math.abs((got??NaN)-c.a)<0.5)return;
+      if(s.cols[3]!=="修正・消去"){out.push(`「${r[0]}」がちがうよ。`);return}
+      const {P,S,adj}=dqTblParse(r),pl=dqPlusL(r),net=adj.reduce((t,a)=>t+(a.sd==="L"?a.v:-a.v),0),grp=pl?"資産・費用":"収益・負債・純資産";
+      if(got===P+S-(pl?net:-net)||(adj.length>1&&adj.some(a=>got===c.a+2*((a.sd==="L")===pl?a.v:-a.v))))out.push(`「${r[0]}」は<b>${grp}</b>だから、<b>${pl?"借で+、貸で−":"貸で+、借で−"}</b>。足し引きが逆になってるよ。`);
+      else if(got===P+S)out.push(`「${r[0]}」は修正・消去欄の数字を<b>入れ忘れてる</b>ね。`);
+      else if(got===P+(c.a-P-S)||got===S+(c.a-P-S))out.push(`「${r[0]}」は<b>P社とS社の両方</b>を足すんだよ。`);
+      else out.push(`「${r[0]}」は ${yn(P)} + ${yn(S)} から始めて、修正・消去欄を足し引きしよう。`)}));
+    return out.slice(0,2).join("<br>")}
+  }catch(e){}
+  return tip}
 /* ----- 大問 連結2年目(タイムテーブル方式) ----- */
 const DQ2_PROC=[["タイムテーブルを書く","S社の資本の動き","資料1・2"],["開始仕訳","前期までをまとめて","表"],["のれんの償却","当期分","資料1"],["子会社の利益の振替","当期分","資料2"],["配当の修正","当期分","資料2"],["内部取引の相殺","売上・債権","資料3"],["未実現利益","期首と期末","資料4"],["連結の列を集計","","表"]];
 const DQ2_ROWS=[["貸借対照表"],["売掛金","BS"],["商品","BS"],["のれん","BS"],["子会社株式","BS"],["買掛金","BS"],["非支配株主持分","BS"],
@@ -2166,10 +2231,10 @@ function dqTT(tt,upto){const c=i=>i<upto;const v=(i,x)=>c(i)?(typeof x==="number
 function dq2Steps(P){
   const pct=P.pct,{eq,nci,gwv,np,am}=dq2TT(P),nciNI=P.NI2*np/100,dp=P.D2*pct/100,dn=P.D2-dp,u0=P.INV0*P.rate/100,u1=P.INV1*P.rate/100;
   const reOpen=P.RE1-(P.RE1-P.RE0)*pct/100+am;
-  const out=[],ADJ=[];let first=0;const base={proc:DQ2_PROC};
+  const out=[],ADJ=[];let first=0,lastL=0;const base={proc:DQ2_PROC};
   const Z=(st,refs,hl)=>{const d={no:st,mat:dq2Mat(P,refs,hl),first:first!==st,proc:DQ2_PROC};first=st;return d};
   const MAP={資本金:"資本金期首残高",資本剰余金:"資本剰余金期首残高",利益剰余金:"利益剰余金期首残高"};
-  const add=(s,st,refs,hl)=>{s.dm=Z(st,refs,hl);s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
+  const add=(s,st,refs,hl)=>{if(st!==lastL){lastL=st;const t=!(P.y2&&st===1)&&dqLessonTalk(P.y2?2:1,st,P.y2?DQ2_PROC:DQ_PROC);if(t)out.push(t)}s.dm=Z(st,refs,hl);s.dm.y=P.y2?2:1;s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
   const talk=(kind,o,line)=>out.push(Object.assign(TALK([["tencho",line,"nikkori"]],null),{dq:Object.assign({kind,rows:DQ2_ROWS},base,o)}));
   const TT={cols:["X1.3.31<br><small>支配獲得</small>","X2.3.31<br><small>前期末</small>","X3.3.31<br><small>当期末</small>"],rows:[
     ["資本金",P.C,P.C,P.C],["資本剰余金",P.CS,P.CS,P.CS],["利益剰余金",P.RE0,P.RE1,P.RE2],
@@ -2985,7 +3050,7 @@ function rdRender(){setTimeout(()=>{if(RD&&RD.combo>=2&&!$("#rdov .cmbtag")){con
       body.innerHTML=`${tag(RD.o.kind==="boss"?"ボス戦":"仕訳パズル")}<h2 class="rdp">仕訳を完成させよう</h2>${qcard(s.q)}
         <div class="rdj"><div class="rdjs"><div class="rdth L">借方</div>${side("L")}</div><div class="rdjs"><div class="rdth R">貸方</div>${side("R")}</div></div>
         <div class="rdcl">科目</div><div class="rdchips">${s.ac.map(a=>`<button class="rdchip" data-a="${a}">${a}</button>`).join("")}</div>
-        <div class="rdcl">金額</div><div class="rdchips">${s.am.map(a=>`<button class="rdchip mono" data-m="${a}">${yn(a)}</button>`).join("")}</div>`;
+        <div class="rdcl">金額</div><div class="rdchips">${s.am.map(a=>`<button class="rdchip mono" data-m="${a}">${yn(a)}</button>`).join("")}</div>`;if(s.dm)dqHintMount(s,body);
       body.querySelectorAll(".rdjc").forEach(b=>b.onclick=()=>{const j=+b.dataset.j;if(cells[j].v!=null){cells[j].v=null;se("key","C")}act=j;draw()});
       const fill=(k,v)=>{let j=cells[act]&&cells[act].k===k&&cells[act].v==null?act:cells.findIndex(c=>c.k===k&&c.v==null);
         if(j<0){if(cells[act]&&cells[act].k===k)j=act;else return}
@@ -3032,6 +3097,7 @@ function rdRender(){setTimeout(()=>{if(RD&&RD.combo>=2&&!$("#rdov .cmbtag")){con
     {const fb=body.querySelector("#tbfold");if(fb)fb.onclick=()=>{const t=body.querySelector(".rdtb");const op=t.classList.toggle("unfold");fb.textContent=op?"▲ たたむ":`▼ ほかの${t.querySelectorAll(".fold").length}行も見る`}}
     sync();setTimeout(()=>{const b=body.querySelector(".rdtc.act"),w=body.querySelector(".rdtw");if(b&&w&&!s.dm){const h=w.querySelector("td.h"),hw=h?h.offsetWidth:0;w.scrollLeft+=b.getBoundingClientRect().left-w.getBoundingClientRect().left-hw-(w.clientWidth-hw)/2+b.offsetWidth/2}},50);
   }
+  if(s.dm&&s.t!=="talk")dqHintMount(s,body);
   if(RD.exam)chk.textContent="解答して次へ";
   chk.onclick=()=>{if(RD.cur.ready)rdCheck()};
   setTimeout(()=>{if(RD&&$("#rdbody")===body)drawSetup(body)},60);
@@ -3744,6 +3810,7 @@ function rdCheck(){
     <div class="rdfbb"><button class="rdxb" id="rdxd">📖 くわしい解説</button><button class="rdxb" id="rdnb">${ok?"✏️ メモする":"✏️ なぜまちがえた?"}</button></div>
     <button class="big" id="rdnx">${ok?"つぎへ":"わかった"}</button>`;
   ov.querySelector(".rdft").replaceWith(fb);
+  if(s.dm&&!ok){const rx=fb.querySelector(".rdrx"),h=`<div class="rdrx dqdg">${castFace("tencho","konwaku","sm")}<div class="rdbb">${dqDiag(s,RD.cur.val)}</div></div>`;if(rx)rx.outerHTML=h;else fb.insertAdjacentHTML("afterbegin",h)}
   if(!ok&&RD.useBatt&&tipOnce("batt"))fb.querySelector(".rdfbt").insertAdjacentHTML("afterend",`<div class="rdtip">${castFace("tencho","konwaku","rdtipf")}<span>まちがえると<b>バッテリー🔋が1つ減る</b>よ。<b>3問連続正解</b>で1つ戻るからね。0になるとレッスンできないから気をつけて!</span></div>`);
   {const v0=RD.cur.val==null?null:JSON.parse(JSON.stringify(RD.cur.val));const open=()=>{se("key","IN");const el=rdDetail(s,v0,ok);if(!ok)setTimeout(()=>{},0);return el};
    $("#rdxd").onclick=()=>open();$("#rdnb").onclick=()=>{const el=open();const ta=el.querySelector("#rdxta");el.querySelector(".rdxn").scrollIntoView({block:"start"});setTimeout(()=>ta&&ta.focus(),250)}}
@@ -3773,8 +3840,8 @@ function rdDone(){if(RD){RD.over=1;if(RD.rtick)clearInterval(RD.rtick)}
   const st=rdStreakTick();
   const rq=rqState(),rqBefore={l:rq.l,m:rq.m,a:rq.a};
   if(o.kind!=="exam"&&o.kind!=="tut"){rq.l++;rq.sec+=sec;rq.m=Math.floor(rq.sec/60);if(acc>=80)rq.a++}
-  if(o.dqP)delete REC.dmSave;if(o.kind==="lesson"){const l=ROAD[o.ci].lessons[o.li];const first=!r.done[l.id];r.done[l.id]=(r.done[l.id]||0)+1;coin=first?40:15;
-    const c=Math.min(r.done[l.id],5);star=`<div class="rdesb"><b>王冠 ${c} / 5</b><div class="rdcr big">${"★".repeat(c)}${"☆".repeat(5-c)}</div><small>${c>=2?"王冠2以上は端数のある数字が出るよ":"もう一度やると王冠アップ"}</small></div>`}
+  if(o.dqP)delete REC.dmSave;if(o.kind==="lesson"){const l=ROAD[o.ci].lessons[o.li];const first=!r.done[l.id];r.done[l.id]=RD.hintUsed&&!first?r.done[l.id]:(r.done[l.id]||0)+1;coin=first?40:15;
+    const c=Math.min(r.done[l.id],5);star=`<div class="rdesb"><b>王冠 ${c} / 5</b><div class="rdcr big">${"★".repeat(c)}${"☆".repeat(5-c)}</div><small>${RD.hintUsed?"💡 ヒントを使ったので王冠は増えないよ。次はヒントなしで!":c>=2?"王冠2以上は端数のある数字が出るよ":"もう一度やると王冠アップ"}</small></div>`}
   if((o.kind==="boss"||o.kind==="jump")&&boss3())setTimeout(bossDefeat,50);
   if(o.kind==="boss"){const ch=ROAD[o.ci];const first=!r.boss[ch.id];r.boss[ch.id]=1;coin=first?100:30;xp+=20;if(first){REC.tix=(REC.tix||0)+1;extra=`<div class="rdrw">🎟️ ガチャチケット ×1</div>`}}
   if(o.kind==="jump"){const pv=ROAD[o.ci-1];pv.lessons.forEach(l=>{if(!r.done[l.id])r.done[l.id]=1});r.boss[pv.id]=1;r.jump=r.jump||{};r.jump[ROAD[o.ci].id]=1;coin=50;xp+=10}

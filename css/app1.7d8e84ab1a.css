@@ -1488,3 +1488,10 @@ button{font-family:inherit;cursor:pointer}
 .rdtb td.h{white-space:normal;min-width:5.5em;max-width:8.5em;line-height:1.3}.rdtc{position:relative}.rdtc .mk{position:absolute;left:-7px;top:-9px;font-style:normal;font-size:16px;line-height:1}.rdtc.mkng .mk{color:#ff5d6c;font-weight:900;font-size:20px}.rdtc.mkok{border-color:#39ff9a!important}.rdtc.mkng{border-color:#ff5d6c!important;background:rgba(255,93,108,.15)!important;text-decoration:line-through;text-decoration-color:#ff5d6c}.mkans{font:800 11px "JetBrains Mono",monospace;color:#39ff9a;text-align:right;padding:1px 4px 0}
 .rdtb.dqt td.h{position:static}.rdtb.dqt td:not(.n):not(.h){white-space:normal;font-size:11px;line-height:1.25;max-width:6.5em}.rdtb.dqt td{padding:2px 3px}.rdtb.dqt .rdtc{min-width:64px}
 @media(max-width:520px){.rdtb.dqt td.h{max-width:6em;min-width:4.5em;font-size:11px}.rdtb.dqt td.n{font-size:11px}}
+.dqcard .rdcd{line-height:1.7}.dqzt small{font-size:11px;color:var(--mute);font-weight:700}
+.dqfm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.dqfm>div{background:rgba(255,255,255,.05);border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:3px}
+.dqfm small{font-size:10px;color:var(--mute);font-weight:800}.dqfm>div:first-child small{color:#5aaeff}.dqfm>div:last-child small{color:#ff7b86}.dqfm span{font-size:12px;font-weight:800}
+.dqsg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.dqsg>div{border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}.dqsg b{display:block;font-size:13px;color:var(--gold)}.dqsg small{font-size:11px;color:var(--mute)}
+.dqhw{display:flex;flex-direction:column;gap:8px}.dqhb{align-self:flex-start;border:2px solid var(--gold);color:var(--gold);background:transparent;border-radius:99px;padding:5px 14px;font-weight:900;font-size:13px}.dqhb small{font-weight:700;opacity:.8}.dqhb:disabled{opacity:.5}
+.dqhx{display:flex;flex-direction:column;gap:8px}.dqhl2 .rdbb{font-size:13px;line-height:1.6;border-color:var(--gold)}.dqhl2 .rdfc,.dqhl2 img{width:40px;height:40px}
+.dqdg .rdbb{font-size:13px;line-height:1.6}
