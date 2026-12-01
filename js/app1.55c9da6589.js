@@ -1810,7 +1810,7 @@ const EXAMS={
       {n:"原価計算",name:"原価計算",pts:25,ch:["j16","j15","j14"],t:["calc","mc"],k:5}],
     desc:"商業簿記:損益計算書(一部)の作成(25点)<br>会計学:正誤問題5問+計算3問(25点)<br>工業簿記:標準原価計算の差異分析(25点)<br>原価計算:CVP・意思決定など5問(25点)<br>合計70点以上、かつ各科目10点以上で合格"}};
 function exPool(R,chs,types){let pool=[];const seen=new Set();
-  for(let k=0;k<3;k++)R.filter(ch=>chs.includes(ch.id)).forEach(ch=>ch.lessons.forEach(l=>{try{l.make(2).forEach(s=>{if(!types.includes(s.t))return;const key=s.t+String(s.q).replace(/[\d,]/g,"");if(seen.has(key))return;seen.add(key);s.lid=l.id;pool.push(s)})}catch(e){}}));
+  for(let k=0;k<3;k++)R.filter(ch=>chs.includes(ch.id)).forEach(ch=>ch.lessons.filter(l=>!l.dq).forEach(l=>{try{l.make(2).forEach(s=>{if(!types.includes(s.t))return;const key=s.t+String(s.q).replace(/[\d,]/g,"");if(seen.has(key))return;seen.add(key);s.lid=l.id;pool.push(s)})}catch(e){}}));
   return rshuf(pool)}
 function examSteps(gr){
   gr=gr||"3";
@@ -2041,6 +2041,102 @@ K2({id:"k12",no:12,month:"株式会社 2年目",title:"連結会計",story:"つ�
    CALC(`子会社の期末在庫のうち ${yn(inv)}円は親会社から仕入れたもの。親会社の利益率は${rate}%。未実現利益は?`,"未実現利益",un,`${yn(inv)}×${rate}%=${yn(un)}`),
    JR(`連結。子会社の期末商品に含まれる、親会社が付けた利益(未実現利益)${yn(un)}円を消去する(ダウンストリーム)。`,[["売上原価",un]],[["商品",un]],["売上高","繰越商品"])]}}
 ]});
+/* ===== 大問チャレンジ(連結精算表を手順どおりに解く) ===== */
+const DQ_PROC=[["開始仕訳","投資と資本の相殺"],["のれんの償却",""],["子会社の利益の振替","非支配株主へ"],["配当の修正",""],["債権債務・取引高の相殺",""],["貸倒引当金の修正",""],["未実現利益の消去","商品・土地"],["連結の列を集計",""]];
+const DQ_ROWS=[["貸借対照表"],["売掛金","BS"],["貸倒引当金","BS"],["商品","BS"],["貸付金","BS"],["土地","BS"],["のれん","BS"],["子会社株式","BS"],["買掛金","BS"],["借入金","BS"],["非支配株主持分","BS"],
+  ["損益計算書"],["売上高","PL"],["売上原価","PL"],["販売費及び一般管理費","PL"],["のれん償却","PL"],["受取配当金","PL"],["受取利息","PL"],["支払利息","PL"],["土地売却益","PL"],["非支配株主に帰属する当期純利益","PL"],
+  ["株主資本等変動計算書"],["資本金期首残高","SS"],["資本剰余金期首残高","SS"],["利益剰余金期首残高","SS"],["剰余金の配当","SS"]];
+const DQ_MAP={資本金:"資本金期首残高",資本剰余金:"資本剰余金期首残高",利益剰余金:"利益剰余金期首残高",貸倒引当金繰入:"販売費及び一般管理費"};
+function dqGen(lv){
+  const R=(a,b,u)=>(a+Math.floor(Math.random()*(b-a+1)))*(u||1000);
+  const P={pct:rpick([60,70,80]),C:R(5,15,10000),RE0:R(4,10,10000),gw:R(5,30),NI:R(20,60),DIV:R(8,24),AR:R(4,10,10000),LOAN:R(3,8,10000),SALES:R(30,70,10000),INV:R(5,15,4000),rate:rpick([20,25,30]),LB:R(4,8,5000),lv:lv||0};
+  P.CS=P.C/2;P.LS=P.LB+R(5,15);
+  const eq=P.C+P.CS+P.RE0;P.cost=eq*P.pct/100+P.gw;
+  /* 個別財務諸表(P社・S社) */
+  const ar=R(200,400),sar=R(80,200);
+  P.ind={売掛金:[P.AR+ar,sar],貸倒引当金:[-(P.AR+ar)*2/100,-sar*2/100],商品:[R(150,300),P.INV+R(10,40)],貸付金:[P.LOAN+R(0,8,10000),0],土地:[R(500,800),P.LS+R(0,30)],のれん:[0,0],子会社株式:[P.cost,0],
+    買掛金:[R(150,250),P.AR+R(30,80)],借入金:[R(100,200),P.LOAN+R(0,30)],非支配株主持分:[0,0]};
+  const ps=P.SALES+R(2000,3500),ss=R(800,1600);P.INT=P.LOAN/100;
+  Object.assign(P.ind,{売上高:[ps,ss],売上原価:[Math.round(ps*.6/1000)*1000,Math.max(P.SALES+P.INV,Math.round(ss*.65/1000)*1000)],販売費及び一般管理費:[R(800,1200),R(200,500)],のれん償却:[0,0],
+    受取配当金:[P.DIV*P.pct/100+R(0,20),0],受取利息:[P.INT+R(5,15,100),0],支払利息:[R(10,30,100),P.INT+R(0,5,100)],土地売却益:[P.LS-P.LB+R(0,10),0],非支配株主に帰属する当期純利益:[0,0],
+    資本金期首残高:[R(80,120,10000),P.C],資本剰余金期首残高:[R(20,40,10000),P.CS],利益剰余金期首残高:[R(100,160,10000),P.RE0],剰余金の配当:[R(50,100),P.DIV]});
+  return P}
+/* 資料(数字に線を引いた形)。hl=この問題で使う数字 */
+function dqMat(P,refs,hl){
+  hl=hl||[];const f=(k,v,suf)=>`<span class="${hl.includes(k)?"dqhl":"dqn"}">${v}${suf||""}</span>`,y=k=>f(k,yn(P[k]));
+  const M={1:`P社はX1年3月31日にS社の発行済株式の${f("pct",P.pct,"%")}を${y("cost")}で取得し、支配を獲得した。この日のS社の純資産は、資本金${y("C")}、資本剰余金${y("CS")}、利益剰余金${y("RE0")}。のれんは翌年度から${f("ten",10,"年")}で定額法により償却する。`,
+    2:`X1年度のS社の当期純利益は${y("NI")}。期中にS社は${y("DIV")}の剰余金の配当を行った。`,
+    3:`P社からS社への債権・取引(X1年度):売掛金${y("AR")}、貸付金${y("LOAN")}、売上高${y("SALES")}、受取利息${y("INT")}。`,
+    4:`P社は期末の売掛金に${f("two",2,"%")}の貸倒引当金を設定している。`,
+    5:`S社の期末商品のうち${y("INV")}はP社から仕入れたもの。P社の売上総利益率は${f("rate",P.rate,"%")}。`,
+    6:`X1年度中にP社は土地(帳簿価額${y("LB")})をS社に${y("LS")}で売却した。`};
+  return refs.map(i=>`<div class="dqmi"><b>${i}.</b>${M[i]}</div>`).join("")}
+function dqSteps(P){
+  const pct=P.pct,np=100-pct,eq=P.C+P.CS+P.RE0,nci0=eq*np/100,am=P.gw/10,nciNI=P.NI*np/100,dp=P.DIV*pct/100,dn=P.DIV-dp,bad=P.AR*2/100,un=P.INV*P.rate/100,gain=P.LS-P.LB;
+  const out=[],ADJ=[];let first=0;
+  const Z=(st,refs,hl)=>{const d={no:st,mat:dqMat(P,refs,hl),first:first!==st};first=st;return d};
+  const add=(s,st,refs,hl)=>{s.dm=Z(st,refs,hl);s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:DQ_MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
+  const talk=(kind,o,line)=>out.push(Object.assign(TALK([["tencho",line,"nikkori"]],null),{dq:Object.assign({kind},o)}));
+  talk("sheet",{mat:dqMat(P,[1,2,3,4,5,6])},"今日は本番形式の大問だよ。いきなり表を埋めようとしないで、まずは資料と表を全体からながめるんだ。");
+  talk("map",{cur:1},"連結はね、<b>解く順番</b>がいちばん大事さね。この順に1つずつ片づけていけば、どんなに長い問題でもこわくないよ。");
+  add(CALC("支配獲得日のS社の純資産の合計は?","S社の純資産",eq,`${yn(P.C)}+${yn(P.CS)}+${yn(P.RE0)}=${yn(eq)}`),1,[1],["C","CS","RE0"]);
+  add(CALC(`支配獲得日の非支配株主持分は?(親会社の持分は${pct}%)`,"非支配株主持分",nci0,`${yn(eq)}×${np}%=${yn(nci0)}`),1,[1],["pct"]);
+  add(CALC("のれんの金額は?","のれん",P.gw,`${yn(P.cost)}−${yn(eq)}×${pct}%=${yn(P.gw)}`),1,[1],["cost","pct"]);
+  add(JR("開始仕訳(投資と資本の相殺消去)を完成させよう。",[["資本金",P.C],["資本剰余金",P.CS],["利益剰余金",P.RE0],["のれん",P.gw]],[["子会社株式",P.cost],["非支配株主持分",nci0]],["受取配当金"]),1,[1],["C","CS","RE0","cost"]);
+  talk("fill",{from:1,to:1},"開始仕訳が修正・消去欄に入ったよ。子会社株式とS社の資本が消えて、のれんと非支配株主持分が出てきたね。");
+  add(JR(`のれん ${yn(P.gw)} を10年で償却する仕訳は?`,[["のれん償却",am]],[["のれん",am]],["利益剰余金"],[P.gw]),2,[1],["ten"]);
+  add(CALC(`S社の当期純利益のうち、非支配株主(${np}%)のぶんは?`,"非支配株主に帰属する当期純利益",nciNI,`${yn(P.NI)}×${np}%=${yn(nciNI)}`),3,[2],["NI"]);
+  add(JR("S社の当期純利益を非支配株主に振り替える仕訳は?",[["非支配株主に帰属する当期純利益",nciNI]],[["非支配株主持分",nciNI]],["利益剰余金"]),3,[2],["NI"]);
+  add(JR(`S社の配当 ${yn(P.DIV)} を修正する仕訳は?(P社の持分${pct}%)`,[["受取配当金",dp],["非支配株主持分",dn]],[["剰余金の配当",P.DIV]],["のれん"]),4,[2],["DIV"]);
+  talk("fill",{from:2,to:4},"のれんの償却、利益の振替、配当の修正まで入った。ここまでが「資本連結」。次はP社とS社の間の取引を消していくよ。");
+  add(JR("P社からS社への売上高と、S社の仕入(売上原価)を相殺する仕訳は?",[["売上高",P.SALES]],[["売上原価",P.SALES]],["売掛金"]),5,[3],["SALES"]);
+  add(JR("P社とS社の間の債権・債務を相殺する仕訳は?",[["買掛金",P.AR],["借入金",P.LOAN]],[["売掛金",P.AR],["貸付金",P.LOAN]],["売上高"]),5,[3],["AR","LOAN"]);
+  add(JR("貸付金の利息を相殺する仕訳は?",[["受取利息",P.INT]],[["支払利息",P.INT]],["貸付金"]),5,[3],["INT"]);
+  add(CALC("消した売掛金にかかっていた貸倒引当金は?","貸倒引当金の修正",bad,`${yn(P.AR)}×2%=${yn(bad)}`),6,[3,4],["AR","two"]);
+  add(JR("貸倒引当金を修正する仕訳は?",[["貸倒引当金",bad]],[["貸倒引当金繰入",bad]],["売掛金"]),6,[3,4],["AR","two"]);
+  talk("fill",{from:5,to:6},"グループの中だけの取引は、外から見ればなかったのと同じ。だから全部消すんだよ。貸倒引当金も、消した売掛金のぶんは要らなくなるね。");
+  add(CALC("S社の期末商品に含まれる未実現利益は?","未実現利益(商品)",un,`${yn(P.INV)}×${P.rate}%=${yn(un)}`),7,[5],["INV","rate"]);
+  add(JR("商品の未実現利益を消去する仕訳は?(ダウンストリーム)",[["売上原価",un]],[["商品",un]],["売上高"]),7,[5],["INV","rate"]);
+  add(CALC("土地の売却で出た未実現利益は?","未実現利益(土地)",gain,`${yn(P.LS)}−${yn(P.LB)}=${yn(gain)}`),7,[6],["LB","LS"]);
+  add(JR("土地の未実現利益を消去する仕訳は?",[["土地売却益",gain]],[["土地",gain]],["売上原価"]),7,[6],["LB","LS"]);
+  talk("fill",{from:7,to:7},"これで修正・消去欄は全部うまった!あとは科目ごとに足し引きして、連結の列を出すだけさね。");
+  const adjOf=row=>ADJ.filter(a=>a.row===row).map(a=>(a.sd==="L"?"借":"貸")+yn(a.v)).join(" ")||"―";
+  const sum=(row,plusL)=>{const [p,s]=P.ind[row];return p+s+ADJ.filter(a=>a.row===row).reduce((t,a)=>t+((a.sd==="L")===plusL?a.v:-a.v),0)};
+  const trow=(row,plusL)=>[row,P.ind[row][0],P.ind[row][1],adjOf(row),{a:sum(row,plusL)}];
+  const tq="P社+S社に修正・消去欄を足し引きして、連結の列をうめよう。資産・費用は<b>借で+、貸で−</b>。負債・純資産・収益は<b>貸で+、借で−</b>。";
+  add({t:"tbl",title:"連結貸借対照表",q:tq,cols:["科目","P社","S社","修正・消去","連結"],rows:[trow("のれん",true),trow("商品",true),trow("土地",true),trow("非支配株主持分",false)],
+    ex:`のれん ${yn(P.gw)}−${yn(am)}=${yn(P.gw-am)} / 非支配株主持分 ${yn(nci0)}+${yn(nciNI)}−${yn(dn)}=${yn(nci0+nciNI-dn)}`},8,[],[]);
+  add({t:"tbl",title:"連結損益計算書",q:tq,cols:["科目","P社","S社","修正・消去","連結"],rows:[trow("売上高",false),trow("売上原価",true),trow("受取利息",false),trow("非支配株主に帰属する当期純利益",true)],
+    ex:`売上原価は、相殺で${yn(P.SALES)}減り、未実現利益で${yn(un)}増える`},8,[],[]);
+  talk("fill",{from:1,to:7,end:1},"よくやったね!これが本番の連結精算表の解き方さ。<b>開始仕訳 → のれん → 利益 → 配当 → 内部取引 → 未実現</b>。この順番を体に覚えさせるんだよ。");
+  out.forEach(s=>{if(s.dq&&s.dq.kind==="fill")s.dq.adj=ADJ.filter(a=>a.st<=s.dq.to).map(a=>Object.assign({nw:a.st>=s.dq.from&&!s.dq.end},a))});
+  out.forEach(s=>{if(s.dq&&s.dq.kind==="sheet")s.dq.ind=P.ind});
+  return out}
+function dqSheetHTML(ind,adj,mode){/* mode: "ind"=個別のみ / "adj"=修正・消去 */
+  const used=new Set((adj||[]).map(a=>a.row));
+  return`<table class="dqtb"><thead><tr><th>科目</th>${mode==="ind"?"<th>P社</th><th>S社</th><th>連結</th>":"<th>借方</th><th>貸方</th>"}</tr></thead><tbody>${DQ_ROWS.map(([n,k])=>{
+    if(!k)return`<tr class="sec"><td colspan="${mode==="ind"?4:3}">${n}</td></tr>`;
+    if(mode==="ind"){const [p,s]=ind[n];const v=x=>x?(x<0?"△"+yn(-x):yn(x)):"";return`<tr><td>${n}</td><td class="n">${v(p)}</td><td class="n">${v(s)}</td><td class="q"></td></tr>`}
+    if(!used.has(n))return"";const L=adj.filter(a=>a.row===n&&a.sd==="L"),R=adj.filter(a=>a.row===n&&a.sd==="R");
+    const c=a=>`<span class="${a.nw?"nw":""}">${yn(a.v)}</span>`;
+    return`<tr><td>${n}</td><td class="n">${L.map(c).join("<br>")}</td><td class="n">${R.map(c).join("<br>")}</td></tr>`}).join("")}</tbody></table>`}
+function dqZoom(d){return`<div class="dqz ${d.first?"first":""}"><div class="dqst">${DQ_PROC.map((_,i)=>`<i class="${i+1<d.no?"on":i+1===d.no?"cur":""}"></i>`).join("")}</div>
+  <div class="dqzt">${"①②③④⑤⑥⑦⑧"[d.no-1]} ${DQ_PROC[d.no-1][0]}</div>${d.mat?`<div class="dqpp">${d.mat}</div>`:""}</div>`}
+function dqTalkRender(s,body,chk){
+  const d=s.dq,[w,line,f]=s.lines[0];
+  let main="";
+  if(d.kind==="sheet")main=`<div class="dqpp big"><div class="dqph">大問 連結精算表 <small>(単位:千円)</small></div><div class="dqsub">次の資料にもとづいて、連結第1年度(X1年4月1日〜X2年3月31日)の連結精算表を作成しなさい。</div>${d.mat}<div class="dqsub">【連結精算表】</div>${dqSheetHTML(d.ind,null,"ind")}</div>`;
+  if(d.kind==="map")main=`<div class="dqmap">${DQ_PROC.map(([n,sub],i)=>`<div class="dqmr ${i+1===d.cur?"cur":""}" style="animation-delay:${i*.08}s"><b>${"①②③④⑤⑥⑦⑧"[i]}</b><span>${n}${sub?`<small>${sub}</small>`:""}</span><em>${["資料1","資料1","資料2","資料2","資料3","資料3・4","資料5・6","表"][i]}</em></div>`).join("")}</div>`;
+  if(d.kind==="fill")main=`<div class="dqst">${DQ_PROC.map((_,i)=>`<i class="${i+1<=d.to?"on":""}"></i>`).join("")}</div><div class="dqzt">${d.end?"🎉 修正・消去欄 完成":"📋 精算表にもどる"}</div><div class="dqpp">${dqSheetHTML(null,d.adj,"adj")}</div>`;
+  body.innerHTML=`<div class="rdtag">📜 大問チャレンジ</div>${main}<div class="rdl">${castFace(w,f)}<div class="rdbb"></div></div>`;
+  if(d.kind==="sheet"){const pp=body.querySelector(".dqpp");pp.classList.add("dqin")}
+  body.querySelectorAll(".dqtb .nw").forEach((e,i)=>e.style.animationDelay=(.3+i*.12)+"s");
+  const bb=body.querySelector(".rdl .rdbb");let tw=typeOut(bb,line,w,()=>{chk.textContent=d.kind==="sheet"?"解く順番を見る":d.end?"結果へ":"つぎへ"});
+  chk.textContent="▶ スキップ";chk.disabled=false;
+  chk.onclick=()=>{se("key","IN");if(!tw.done){tw.skip();return}rdNext()};
+}
+function dqHas(){return!!(REC.dmSave&&REC.dmSave.P)}
+ROAD2.find(c=>c.id==="k12").lessons.push({id:"k12dq",name:"大問チャレンジ",dq:1,make:(lv,P)=>dqSteps(P||dqGen(lv))});
 /* ---------- 工業簿記 ---------- */
 K2({id:"k13",no:13,month:"工場編",title:"工業簿記のしくみ",story:"よね屋がオリジナル商品の工場を作った!材料・労務・経費で製品の原価を計算しよう。",color:"#8a5a14",lessons:[
  {id:"k13l1",name:"材料費",make:lv=>{const q=r10(10,50)*10,p=r10(10,50),fr=q*rnd(1,5),cost=q*p+fr,dq=Math.round(q*.7/10)*10,iq=Math.round(q*.2/10)*10,u=cost/q,pp=p+rpick([-3,-2,2,3])*1;return[
@@ -2410,7 +2506,7 @@ function rdUnlocked(ci,li){/* li=-1 ボス */
   const r=rdInit();
   if(ci>0&&!r.boss[ROAD[ci-1].id]&&!rdReached(ci))return false;
   const ch=ROAD[ci];
-  if(li===-1)return ch.lessons.every(l=>r.done[l.id]);
+  if(li===-1)return ch.lessons.filter(l=>!l.dq).every(l=>r.done[l.id]);
   for(let i=0;i<li;i++)if(!r.done[ch.lessons[i].id])return false;
   return true;
 }
@@ -2439,9 +2535,9 @@ function roadScreen(){
     const offs=[0,-56,40,-20];
     ch.lessons.forEach((l,li)=>{
       const un=rdUnlocked(ci,li),cr=r.done[l.id]||0,cur=un&&!cr;
-      html+=`<div class="rdn ${cur?"hasbub":""}" style="transform:translateX(${offs[li%4]}px)">${cur?`<div class="rdbub">ここから!</div>`:""}
-        <button class="rdb ${cr?"dn":cur?"cur":un?"op":"lk"}" data-c="${ci}" data-l="${li}" ${un?"":"disabled"} aria-label="${l.name}">${cr?"✓":un?"★":"🔒"}</button>
-        <small>${l.name}</small>${cr?`<div class="rdcr">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div>`:""}</div>`;
+      html+=`<div class="rdn ${cur?"hasbub":""} ${l.dq?"dqnode":""}" style="transform:translateX(${offs[li%4]}px)">${cur?`<div class="rdbub">ここから!</div>`:""}
+        <button class="rdb ${cr?"dn":cur?"cur":un?"op":"lk"}" data-c="${ci}" data-l="${li}" ${un?"":"disabled"} aria-label="${l.name}">${cr?"✓":un?(l.dq?"📜":"★"):"🔒"}</button>
+        <small>${l.dq?"📜 ":""}${l.name}</small>${cr?`<div class="rdcr">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div>`:""}</div>`;
     });
     const bu=rdUnlocked(ci,-1),bd=r.boss[ch.id];
     const B3=bossTab()&&bossTab()[ch.id],side=ci%2?"l":"r";
@@ -2478,6 +2574,10 @@ function rdStartModal(ci,li){
     m.querySelector("#rgo").onclick=()=>{m.remove();rdRun({kind:"boss",ci})};m.querySelector("#rno").onclick=()=>m.remove();return;
   }
   const l=ch.lessons[li],cr=r.done[l.id]||0;
+  if(l.dq){const sv=REC.dmSave&&REC.dmSave.lid===l.id?REC.dmSave:null;
+    const m=modal(`<div class="rdmh">📜 大問チャレンジ</div><div class="rdmt">連結精算表(第1年度)</div><div class="rdcr big">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div><div class="rdmd">本番形式の大問を、<b>解く順番どおり</b>に8ステップで解こう。目安10分。<br>途中でやめても続きから再開できるよ。数字は毎回変わるよ。</div>${sv?`<button class="big gold" id="rres">続きから(${sv.i+1}/${sv.n||"?"})</button>`:""}<button class="big ${sv?"sec":""}" id="rgo">${sv?"新しい問題で最初から":cr?"もう一度":"スタート"}</button><button class="big sec" id="rno">やめる</button>`);
+    const rr=m.querySelector("#rres");if(rr)rr.onclick=()=>{m.remove();rdRun({kind:"lesson",ci,li,resume:1})};
+    m.querySelector("#rgo").onclick=()=>{m.remove();rdRun({kind:"lesson",ci,li})};m.querySelector("#rno").onclick=()=>m.remove();return}
   const m=modal(`<div class="rdmh">第${ch.no}章 レッスン${li+1}</div><div class="rdmt">${l.name}</div>
     <div class="rdcr big">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div>
     <div class="rdmd">${cr>=2?"王冠2以上:数字に端数が出てくるよ":cr?"もう一度やると王冠アップ!":"はじめてのレッスン"}</div>
@@ -2490,13 +2590,13 @@ let RD=null;
 function rdRun(o){
   audioInit();const r=rdInit();let steps=[],title="",hp=5;
   if(o.kind==="lesson"&&batt()<=0){battModal(()=>rdRun(o));return}
-  if(o.kind==="lesson"){hp=batt();const l=ROAD[o.ci].lessons[o.li];steps=l.make(Math.min(r.done[l.id]||0,4)).map(s=>(s.lid=l.id,s));title=l.name;
+  if(o.kind==="lesson"){hp=batt();const l=ROAD[o.ci].lessons[o.li];if(l.dq){const sv=REC.dmSave;o.dqP=o.resume&&sv&&sv.lid===l.id?sv.P:dqGen(Math.min(r.done[l.id]||0,4));steps=l.make(0,o.dqP).map(s=>(s.lid=l.id,s))}else steps=l.make(Math.min(r.done[l.id]||0,4)).map(s=>(s.lid=l.id,s));title=l.name;
     const ch=ROAD[o.ci],sc=(ROAD===ROAD2&&STORY2[ch.id])||(ROAD===ROAD1&&STORY1[ch.id]);r.story=r.story||{};if(sc&&o.li===0&&!r.story[ch.id]){r.story[ch.id]=1;saveRec();steps.unshift(TALK(sc,null))}}
-  else if(o.kind==="boss"){const ch=ROAD[o.ci];let pool=[];ch.lessons.forEach(l=>pool=pool.concat(l.make(2).filter(s=>s.t!=="talk").map(s=>(s.lid=l.id,s))));steps=rshuf(pool).slice(0,8);title="ボス戦";hp=3}
+  else if(o.kind==="boss"){const ch=ROAD[o.ci];let pool=[];ch.lessons.filter(l=>!l.dq).forEach(l=>pool=pool.concat(l.make(2).filter(s=>s.t!=="talk").map(s=>(s.lid=l.id,s))));steps=rshuf(pool).slice(0,8);title="ボス戦";hp=3}
   else if(o.kind==="exam"){o.gr=o.gr||r.grade||"3";steps=examSteps(o.gr);title=EXAMS[o.gr].title;hp=999}
-  else if(o.kind==="jump"){const pv=ROAD[o.ci-1];let pool=[];for(let k=0;k<4&&pool.length<JUMP_N*2;k++)pv.lessons.forEach(l=>pool=pool.concat(l.make(k?2:1).filter(s=>s.t!=="talk").map(s=>(s.lid=l.id,s))));
+  else if(o.kind==="jump"){const pv=ROAD[o.ci-1];let pool=[];for(let k=0;k<4&&pool.length<JUMP_N*2;k++)pv.lessons.filter(l=>!l.dq).forEach(l=>pool=pool.concat(l.make(k?2:1).filter(s=>s.t!=="talk").map(s=>(s.lid=l.id,s))));
     {const seen=new Set();pool=rshuf(pool).filter(s=>{const key=s.t+(s.acct||"")+String(s.q).replace(/[\d,]/g,"");if(seen.has(key)&&pool.length>JUMP_N)return false;seen.add(key);return true})}
-    if(pool.length<JUMP_N){let extra=[];for(let k=0;k<3;k++)pv.lessons.forEach(l=>extra=extra.concat(l.make(2).filter(s=>s.t!=="talk")));const have=new Set(pool.map(s=>s.q));const fresh=rshuf(extra).filter(s=>!have.has(s.q)),dup=rshuf(extra).filter(s=>have.has(s.q));pool=pool.concat(fresh,dup)}
+    if(pool.length<JUMP_N){let extra=[];for(let k=0;k<3;k++)pv.lessons.filter(l=>!l.dq).forEach(l=>extra=extra.concat(l.make(2).filter(s=>s.t!=="talk")));const have=new Set(pool.map(s=>s.q));const fresh=rshuf(extra).filter(s=>!have.has(s.q)),dup=rshuf(extra).filter(s=>have.has(s.q));pool=pool.concat(fresh,dup)}
     steps=rshuf(pool).slice(0,JUMP_N);title="飛び級テスト";hp=JUMP_MISS+1}
   else if(o.kind==="nt"){const N=rdNotes();steps=(o.ids||[]).map(id=>N.find(n=>n.id===id)).filter(Boolean).map(n=>JSON.parse(JSON.stringify(n.s)));title="まちがいノート";if(!steps.length)return}
   else if(o.kind==="tut"){steps=tutRoadSteps();title="チュートリアル";hp=99}
@@ -2505,6 +2605,7 @@ function rdRun(o){
   else{const pool=o.ch?r.rv.filter(x=>(x.ch||"etc")===o.ch):r.rv;steps=pool.slice(0,10).map(x=>JSON.parse(JSON.stringify(x)));title=o.ch?`復習:${rvChName(o.ch)}`:"復習";if(!steps.length)return}
   if(o.kind!=="exam"&&o.kind!=="tut")steps=steps.flatMap(rdTblSplit);
   RD={o,steps,i:0,hp,hp0:hp,ok:0,ng:0,title,t0:Date.now(),retry:[],total:steps.filter(s=>s.t!=="talk").length,cleared:[],combo:0,useBatt:o.kind==="lesson",earnBatt:o.kind==="rv"||o.kind==="nt"||o.kind==="srs"};
+  if(o.dqP){RD.useBatt=false;RD.hp=RD.hp0=99;if(o.resume&&REC.dmSave)RD.i=Math.max(0,Math.min(REC.dmSave.i,steps.length-1));REC.dmSave={lid:ROAD[o.ci].lessons[o.li].id,P:o.dqP,i:RD.i,n:steps.length};saveRec()}
   const old=$("#rdov");if(old)old.remove();const ov=document.createElement("div");ov.className="rd";ov.id="rdov";document.body.appendChild(ov);
   if(o.kind==="exam"){const E=EXAMS[o.gr];RD.exam={t0:Date.now(),lim:E.lim,gr:o.gr,got:Object.fromEntries(E.secs.map((_,i)=>[i+1,0]))};RD.tick=setInterval(()=>{const el=$("#rdtime");if(!RD||!RD.exam){return}const left=RD.exam.lim-Math.floor((Date.now()-RD.exam.t0)/1000);if(el)el.textContent=fmtMS(left);if(left<=0)rdExamEnd(true)},500)}
   if((o.kind==="boss"||o.kind==="jump")&&boss3())bossIntro(rdRender);else rdRender();
@@ -2745,20 +2846,21 @@ function rdRender(){setTimeout(()=>{if(RD&&RD.combo>=2&&!$("#rdov .cmbtag")){con
   const prog=Math.min(100,done/Math.max(1,RD.steps.filter(x=>x.t!=="talk").length)*100);
   const boss=RD.o.kind==="boss"||(RD.o.kind==="jump"&&!!boss3());
   ov.innerHTML=`<div class="rdin">
-   <div class="rdtop"><button class="rdx" id="rdx" aria-label="やめる">✕</button><div class="rdpb"><i style="width:${prog}%"></i></div>${RD.exam?`<div class="rdtime">⏱ <b id="rdtime">${fmtMS(RD.exam.lim-Math.floor((Date.now()-RD.exam.t0)/1000))}</b></div>`:`<div class="rdhp">${RD.useBatt?battHTML():`❤️<b>${RD.hp}</b>`}</div>`}</div>
+   <div class="rdtop"><button class="rdx" id="rdx" aria-label="やめる">✕</button><div class="rdpb"><i style="width:${prog}%"></i></div>${RD.exam?`<div class="rdtime">⏱ <b id="rdtime">${fmtMS(RD.exam.lim-Math.floor((Date.now()-RD.exam.t0)/1000))}</b></div>`:`<div class="rdhp">${RD.o.dqP?`📜<b>${Math.min(RD.i+1,RD.steps.length)}/${RD.steps.length}</b>`:RD.useBatt?battHTML():`❤️<b>${RD.hp}</b>`}</div>`}</div>
    ${RD.exam?`<div class="rdexh">${(()=>{const sc=EXAMS[RD.exam.gr].secs[s.sec-1];return`${sc.n}${sc.name!==sc.n?" "+sc.name:""}${s.of>1?` ${s.no}/${s.of}`:""}(${sc.pts}点)`})()}<button class="rdskip" id="rdskip">${RD.i>=RD.steps.length-1?"提出する":"とばす"}</button></div>`:""}
    ${RD.o.kind==="jump"?`<div class="rdexh">⏩ 第${ROAD[RD.o.ci-1].no}章の確認テスト ${Math.min(RD.i+1,RD.steps.length)}/${RD.steps.length}<span style="margin-left:auto;color:var(--mute);font-size:12px">ミスあと${Math.max(0,RD.hp-1)}回</span></div>`:""}
    ${boss?`<div class="rdboss">${boss3()?`<img class="rdbface" src="${bossImg(boss3().w,"b")}" alt="">`:""}<div class="rdbn">${boss3()?`<small>${boss3().t}</small>${boss3().nm}`:"👹 "+BOSSN[ROAD[RD.o.ci].id]}</div><div class="rdbh"><i style="width:${100-RD.ok/RD.total*100}%"></i></div></div>`:""}
    <div class="rdbody" id="rdbody"></div>
    <div class="rdft"><button class="big" id="rdchk" disabled>チェック</button></div></div>`;
   bossBg();try{ruleOnRender()}catch(e){}
-  $("#rdx").onclick=()=>{if(confirm(RD.exam?"試験をやめる?(採点されません)":"レッスンをやめる?(進み具合は保存されません)"))rdClose()};
+  $("#rdx").onclick=()=>{if(confirm(RD.exam?"試験をやめる?(採点されません)":RD.o.dqP?"大問を中断する?(次はこの問題の続きから再開できるよ)":"レッスンをやめる?(進み具合は保存されません)"))rdClose()};
   const sk=$("#rdskip");if(sk)sk.onclick=()=>{se("key","IN");rdExamRecord(s,null);rdNext()};
   const body=$("#rdbody"),chk=$("#rdchk");
   RD.cur={ready:false,val:null};
   const setReady=v=>{RD.cur.ready=v;chk.disabled=!v};
   const tag=t=>`<div class="rdtag">${t}</div>`;
-  const qcard=t=>`<div class="rdq">${txTable(t)}</div>`;
+  const qcard=t=>`${s.dm?dqZoom(s.dm):""}<div class="rdq">${txTable(t)}</div>`;
+  if(s.t==="talk"&&s.dq){dqTalkRender(s,body,chk);return}
   if(s.t==="talk"){
     body.innerHTML=`${tag(RD.title)}${s.lines.map(([w,t,f],i)=>`<div class="rdl ${castOf(w)===CAST.me?"me":""} tw" data-i="${i}">${castFace(w,f)}<div class="rdbb"></div></div>`).join("")}
       ${s.card?`<div class="rdcard tw"><div class="rdcn">📇 ${s.card.g?"NEW 勘定科目":"ポイント"}</div><div class="rdcnm">${s.card.n}${s.card.g?` <span class="rdg g-${s.card.g}">${s.card.g}</span>`:""}</div><div class="rdcd">${s.card.d}</div></div>`:""}`;
@@ -3553,13 +3655,13 @@ function rdCheck(){
     else if(RD.earnBatt&&battAdd(1))setTimeout(()=>rdHeal("復習ボーナス 🔋+1"),120);
     setTimeout(()=>rdCombo(true),80)}
   else{RD.ng++;RD.hp--;se("ng");RD.combo=0;hap("ng");rdCombo(false);if(RD.useBatt)battAdd(-1);
-    if(RD.o.kind==="lesson"||RD.o.kind==="rv"||RD.o.kind==="nt")RD.steps.push(s);/* 間違えた問題は最後にもう一度 */
+    if((RD.o.kind==="lesson"&&!RD.o.dqP)||RD.o.kind==="rv"||RD.o.kind==="nt")RD.steps.push(s);/* 間違えた問題は最後にもう一度 */
     try{ruleOnWrong(s)}catch(e){}
     if(RD.o.kind!=="rv"&&!r.rv.some(x=>x.q===s.q&&x.t===s.t&&x.acct===s.acct)){const c=JSON.parse(JSON.stringify(s));c.ch=c.ch||rvChOf(s);r.rv.unshift(c);r.rv=r.rv.slice(0,40);saveRec()}}
   const praise=rpick(["正解!","すばらしい!","その調子!","完ぺき!","ナイス!"]);
   const fb=document.createElement("div");fb.className="rdfb "+(ok?"ok":"ng");
   fb.innerHTML=`${rdReact(ok)}<div class="rdfbt">${ok?"✓ "+praise:"✕ おしい!"}</div>
-    ${ok?(s.ex?`<div class="rdfbx">${s.ex}</div>`:""):`<div class="rdfbl">正解</div><div class="rdfba">${rdAnswerText(s,RD.cur.val)}</div>${s.ex?`<div class="rdfbx">${s.ex}</div>`:""}${RD.o.kind!=="rv"?`<div class="rdfbr">🃏 復習カードに追加${RD.o.kind!=="boss"?" ・ このあともう一度出るよ":""}</div>`:""}`}
+    ${ok?(s.ex?`<div class="rdfbx">${s.ex}</div>`:""):`<div class="rdfbl">正解</div><div class="rdfba">${rdAnswerText(s,RD.cur.val)}</div>${s.ex?`<div class="rdfbx">${s.ex}</div>`:""}${RD.o.kind!=="rv"?`<div class="rdfbr">🃏 復習カードに追加${RD.o.kind!=="boss"&&!RD.o.dqP?" ・ このあともう一度出るよ":""}</div>`:""}`}
     <div class="rdfbb"><button class="rdxb" id="rdxd">📖 くわしい解説</button><button class="rdxb" id="rdnb">${ok?"✏️ メモする":"✏️ なぜまちがえた?"}</button></div>
     <button class="big" id="rdnx">${ok?"つぎへ":"わかった"}</button>`;
   ov.querySelector(".rdft").replaceWith(fb);
@@ -3567,11 +3669,11 @@ function rdCheck(){
   {const v0=RD.cur.val==null?null:JSON.parse(JSON.stringify(RD.cur.val));const open=()=>{se("key","IN");const el=rdDetail(s,v0,ok);if(!ok)setTimeout(()=>{},0);return el};
    $("#rdxd").onclick=()=>open();$("#rdnb").onclick=()=>{const el=open();const ta=el.querySelector("#rdxta");el.querySelector(".rdxn").scrollIntoView({block:"start"});setTimeout(()=>ta&&ta.focus(),250)}}
   ov.querySelectorAll(".rdbody button").forEach(b=>b.disabled=true);
-  const hpw=ov.querySelector(".rdhp");if(hpw)hpw.innerHTML=RD.useBatt?battHTML():`❤️<b>${RD.hp}</b>`;
+  const hpw=ov.querySelector(".rdhp");if(hpw&&!RD.o.dqP)hpw.innerHTML=RD.useBatt?battHTML():`❤️<b>${RD.hp}</b>`;
   if(RD.o.kind==="boss"||boss3()){const bh=ov.querySelector(".rdbh i");if(bh)bh.style.width=(100-RD.ok/RD.total*100)+"%";if(ok){const bn=ov.querySelector(".rdboss");bn.classList.remove("hit");void bn.offsetWidth;bn.classList.add("hit")}bossReact(ok)}
   $("#rdnx").onclick=()=>{se("key","IN");const xp=$("#rdxp");if(xp)xp.remove();if(RD.hp<=0)return rdFail();if(RD.healPend){RD.healPend=0;return rdHealScene(1,rdNext)}rdNext()};
 }
-function rdNext(){RD.i++;if(RD.i>=RD.steps.length)return RD.exam?rdExamEnd(false):rdDone();rdRender()}
+function rdNext(){RD.i++;if(RD.o.dqP&&RD.i<RD.steps.length&&REC.dmSave){REC.dmSave.i=RD.i;saveRec()}if(RD.i>=RD.steps.length)return RD.exam?rdExamEnd(false):rdDone();rdRender()}
 function rdFail(){
   if(RD&&RD.rtick)clearInterval(RD.rtick);if(RD)RD.over=1;
   const ov=$("#rdov"),o=RD.o;se("lose");const B=boss3();
@@ -3589,7 +3691,7 @@ function rdDone(){if(RD){RD.over=1;if(RD.rtick)clearInterval(RD.rtick)}
   const st=rdStreakTick();
   const rq=rqState(),rqBefore={l:rq.l,m:rq.m,a:rq.a};
   if(o.kind!=="exam"&&o.kind!=="tut"){rq.l++;rq.sec+=sec;rq.m=Math.floor(rq.sec/60);if(acc>=80)rq.a++}
-  if(o.kind==="lesson"){const l=ROAD[o.ci].lessons[o.li];const first=!r.done[l.id];r.done[l.id]=(r.done[l.id]||0)+1;coin=first?40:15;
+  if(o.dqP)delete REC.dmSave;if(o.kind==="lesson"){const l=ROAD[o.ci].lessons[o.li];const first=!r.done[l.id];r.done[l.id]=(r.done[l.id]||0)+1;coin=first?40:15;
     const c=Math.min(r.done[l.id],5);star=`<div class="rdesb"><b>王冠 ${c} / 5</b><div class="rdcr big">${"★".repeat(c)}${"☆".repeat(5-c)}</div><small>${c>=2?"王冠2以上は端数のある数字が出るよ":"もう一度やると王冠アップ"}</small></div>`}
   if((o.kind==="boss"||o.kind==="jump")&&boss3())setTimeout(bossDefeat,50);
   if(o.kind==="boss"){const ch=ROAD[o.ci];const first=!r.boss[ch.id];r.boss[ch.id]=1;coin=first?100:30;xp+=20;if(first){REC.tix=(REC.tix||0)+1;extra=`<div class="rdrw">🎟️ ガチャチケット ×1</div>`}}
