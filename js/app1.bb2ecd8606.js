@@ -3016,7 +3016,7 @@ function rdRender(){setTimeout(()=>{if(RD&&RD.combo>=2&&!$("#rdov .cmbtag")){con
       return`<td class="${typeof v==="number"?"n":ci===0?"h":""}">${typeof v==="number"?yn(v):v}</td>`};
     body.innerHTML=`${tag(RD.o.kind==="exam"?EXAMS[RD.exam.gr].secs[s.sec-1].n:(s.title||"表をうめる"))}${qcard(s.q)}
       ${s.part?`<div class="tbpart">パート ${s.part[0]} / ${s.part[1]}・残りの欄は埋めてあるよ</div>`:""}
-      <div class="rdtw"><table class="rdtb ${s.hiR&&s.part?"hasHi":""}"><thead><tr>${s.cols.map((c,ci)=>`<th class="${s.rows.some(r=>r[ci]&&typeof r[ci]==="object")?"hc":""}">${c}</th>`).join("")}</tr></thead><tbody>${(()=>{const hi=new Set(s.hiR||[]),big=s.part&&s.rows.length>7;
+      <div class="rdtw"><table class="rdtb ${s.hiR&&s.part?"hasHi":""} ${s.dm?"dqt":""}"><thead><tr>${s.cols.map((c,ci)=>`<th class="${s.rows.some(r=>r[ci]&&typeof r[ci]==="object")?"hc":""}">${c}</th>`).join("")}</tr></thead><tbody>${(()=>{const hi=new Set(s.hiR||[]),big=s.part&&s.rows.length>7;
         const near=ri=>[...hi].some(h=>Math.abs(h-ri)<=1)||/合計|計$|純利益|純損失/.test(String(s.rows[ri][0]));let folded=0;
         return s.rows.map((row,ri)=>{const f=big&&!near(ri);if(f)folded++;return`<tr class="${hi.has(ri)&&s.part?"hi":""} ${f?"fold":""}">${row.map((v,ci)=>cell(v,ri,ci)).join("")}</tr>`}).join("")+(folded?`<tr class="foldbtn"><td colspan="${s.cols.length}"><button id="tbfold">▼ ほかの${folded}行も見る</button></td></tr>`:"")})()}</tbody></table></div>
       <div class="rdtpad"><div class="rdtcur"><span id="rdtlab"></span><button class="rdk nx" data-k="次">次の空欄 ›</button></div>${rdCalcHTML()}</div>
@@ -3030,7 +3030,7 @@ function rdRender(){setTimeout(()=>{if(RD&&RD.combo>=2&&!$("#rdov .cmbtag")){con
     body.querySelectorAll(".rdtc").forEach(b=>b.onclick=()=>{sel(b.dataset.k);se("key","IN")});
     body.querySelector(".rdtpad .nx").onclick=()=>{sel(nxt());se("key","IN")};
     {const fb=body.querySelector("#tbfold");if(fb)fb.onclick=()=>{const t=body.querySelector(".rdtb");const op=t.classList.toggle("unfold");fb.textContent=op?"▲ たたむ":`▼ ほかの${t.querySelectorAll(".fold").length}行も見る`}}
-    sync();setTimeout(()=>{const b=body.querySelector(".rdtc.act"),w=body.querySelector(".rdtw");if(b&&w)w.scrollLeft+=b.getBoundingClientRect().left-w.getBoundingClientRect().left-w.clientWidth/2+b.offsetWidth/2},50);
+    sync();setTimeout(()=>{const b=body.querySelector(".rdtc.act"),w=body.querySelector(".rdtw");if(b&&w&&!s.dm){const h=w.querySelector("td.h"),hw=h?h.offsetWidth:0;w.scrollLeft+=b.getBoundingClientRect().left-w.getBoundingClientRect().left-hw-(w.clientWidth-hw)/2+b.offsetWidth/2}},50);
   }
   if(RD.exam)chk.textContent="解答して次へ";
   chk.onclick=()=>{if(RD.cur.ready)rdCheck()};
@@ -3748,6 +3748,9 @@ function rdCheck(){
   {const v0=RD.cur.val==null?null:JSON.parse(JSON.stringify(RD.cur.val));const open=()=>{se("key","IN");const el=rdDetail(s,v0,ok);if(!ok)setTimeout(()=>{},0);return el};
    $("#rdxd").onclick=()=>open();$("#rdnb").onclick=()=>{const el=open();const ta=el.querySelector("#rdxta");el.querySelector(".rdxn").scrollIntoView({block:"start"});setTimeout(()=>ta&&ta.focus(),250)}}
   ov.querySelectorAll(".rdbody button").forEach(b=>b.disabled=true);
+  if(s.t==="tbl"){const v=RD.cur.val||{};ov.querySelectorAll(".rdtc").forEach(b=>{const [ri,ci]=b.dataset.k.split("-").map(Number),c=s.rows[ri][ci];if(!c||typeof c!=="object")return;const good=Math.abs((v[b.dataset.k]??NaN)-c.a)<0.5;
+    b.classList.add(good?"mkok":"mkng");b.insertAdjacentHTML("beforeend",`<i class="mk">${good?"⭕":"✔"}</i>`);if(!good)b.insertAdjacentHTML("afterend",`<div class="mkans">${yn(c.a)}</div>`)});
+    const tw=ov.querySelector(".rdtw");if(tw){tw.scrollLeft=tw.scrollWidth;tw.scrollIntoView({block:"start",behavior:"smooth"})}}
   const hpw=ov.querySelector(".rdhp");if(hpw&&!RD.o.dqP)hpw.innerHTML=RD.useBatt?battHTML():`❤️<b>${RD.hp}</b>`;
   if(RD.o.kind==="boss"||boss3()){const bh=ov.querySelector(".rdbh i");if(bh)bh.style.width=(100-RD.ok/RD.total*100)+"%";if(ok){const bn=ov.querySelector(".rdboss");bn.classList.remove("hit");void bn.offsetWidth;bn.classList.add("hit")}bossReact(ok)}
   $("#rdnx").onclick=()=>{se("key","IN");const xp=$("#rdxp");if(xp)xp.remove();if(RD.hp<=0)return rdFail();if(RD.healPend){RD.healPend=0;return rdHealScene(1,rdNext)}rdNext()};
