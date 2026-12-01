@@ -1484,3 +1484,4 @@ button{font-family:inherit;cursor:pointer}
 .dqmr b{font-size:18px;color:var(--mute)}.dqmr span{flex:1;font-weight:800;font-size:14px}.dqmr small{display:block;font-size:11px;color:var(--mute);font-weight:600}.dqmr em{font-style:normal;font-size:11px;color:var(--mute)}
 .dqmr.cur{border-color:var(--gold)}.dqmr.cur b{color:var(--gold)}
 .rdn.dqnode small{color:var(--gold);font-weight:900}
+.dqtb.tt th{text-align:center;font-size:10px;line-height:1.2}.dqtb.tt th small{font-weight:600;color:#6b5f45}.dqtb.tt tr.note td{font-size:10px;color:#7a6a45;border-bottom:none;text-align:center}.dqtb.tt tr.tot td{font-weight:900;border-top:1.5px solid #2a2418}.dqtb.tt tr.nci td,.dqtb.tt tr.gw td{background:#efe4c2}

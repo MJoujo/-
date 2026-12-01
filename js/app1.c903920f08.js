@@ -2042,7 +2042,7 @@ K2({id:"k12",no:12,month:"株式会社 2年目",title:"連結会計",story:"つ�
    JR(`連結。子会社の期末商品に含まれる、親会社が付けた利益(未実現利益)${yn(un)}円を消去する(ダウンストリーム)。`,[["売上原価",un]],[["商品",un]],["売上高","繰越商品"])]}}
 ]});
 /* ===== 大問チャレンジ(連結精算表を手順どおりに解く) ===== */
-const DQ_PROC=[["開始仕訳","投資と資本の相殺"],["のれんの償却",""],["子会社の利益の振替","非支配株主へ"],["配当の修正",""],["債権債務・取引高の相殺",""],["貸倒引当金の修正",""],["未実現利益の消去","商品・土地"],["連結の列を集計",""]];
+const DQ_PROC=[["開始仕訳","投資と資本の相殺","資料1"],["のれんの償却","","資料1"],["子会社の利益の振替","非支配株主へ","資料2"],["配当の修正","","資料2"],["債権債務・取引高の相殺","","資料3"],["貸倒引当金の修正","","資料3・4"],["未実現利益の消去","商品・土地","資料5・6"],["連結の列を集計","","表"]];
 const DQ_ROWS=[["貸借対照表"],["売掛金","BS"],["貸倒引当金","BS"],["商品","BS"],["貸付金","BS"],["土地","BS"],["のれん","BS"],["子会社株式","BS"],["買掛金","BS"],["借入金","BS"],["非支配株主持分","BS"],
   ["損益計算書"],["売上高","PL"],["売上原価","PL"],["販売費及び一般管理費","PL"],["のれん償却","PL"],["受取配当金","PL"],["受取利息","PL"],["支払利息","PL"],["土地売却益","PL"],["非支配株主に帰属する当期純利益","PL"],
   ["株主資本等変動計算書"],["資本金期首残高","SS"],["資本剰余金期首残高","SS"],["利益剰余金期首残高","SS"],["剰余金の配当","SS"]];
@@ -2112,22 +2112,23 @@ function dqSteps(P){
   out.forEach(s=>{if(s.dq&&s.dq.kind==="fill")s.dq.adj=ADJ.filter(a=>a.st<=s.dq.to).map(a=>Object.assign({nw:a.st>=s.dq.from&&!s.dq.end},a))});
   out.forEach(s=>{if(s.dq&&s.dq.kind==="sheet")s.dq.ind=P.ind});
   return out}
-function dqSheetHTML(ind,adj,mode){/* mode: "ind"=個別のみ / "adj"=修正・消去 */
+function dqSheetHTML(ind,adj,mode,ROWS){/* mode: "ind"=個別のみ / "adj"=修正・消去 */
   const used=new Set((adj||[]).map(a=>a.row));
-  return`<table class="dqtb"><thead><tr><th>科目</th>${mode==="ind"?"<th>P社</th><th>S社</th><th>連結</th>":"<th>借方</th><th>貸方</th>"}</tr></thead><tbody>${DQ_ROWS.map(([n,k])=>{
+  return`<table class="dqtb"><thead><tr><th>科目</th>${mode==="ind"?"<th>P社</th><th>S社</th><th>連結</th>":"<th>借方</th><th>貸方</th>"}</tr></thead><tbody>${(ROWS||DQ_ROWS).map(([n,k])=>{
     if(!k)return`<tr class="sec"><td colspan="${mode==="ind"?4:3}">${n}</td></tr>`;
     if(mode==="ind"){const [p,s]=ind[n];const v=x=>x?(x<0?"△"+yn(-x):yn(x)):"";return`<tr><td>${n}</td><td class="n">${v(p)}</td><td class="n">${v(s)}</td><td class="q"></td></tr>`}
     if(!used.has(n))return"";const L=adj.filter(a=>a.row===n&&a.sd==="L"),R=adj.filter(a=>a.row===n&&a.sd==="R");
     const c=a=>`<span class="${a.nw?"nw":""}">${yn(a.v)}</span>`;
     return`<tr><td>${n}</td><td class="n">${L.map(c).join("<br>")}</td><td class="n">${R.map(c).join("<br>")}</td></tr>`}).join("")}</tbody></table>`}
-function dqZoom(d){return`<div class="dqz ${d.first?"first":""}"><div class="dqst">${DQ_PROC.map((_,i)=>`<i class="${i+1<d.no?"on":i+1===d.no?"cur":""}"></i>`).join("")}</div>
-  <div class="dqzt">${"①②③④⑤⑥⑦⑧"[d.no-1]} ${DQ_PROC[d.no-1][0]}</div>${d.mat?`<div class="dqpp">${d.mat}</div>`:""}</div>`}
+function dqZoom(d){const PR=d.proc||DQ_PROC;return`<div class="dqz ${d.first?"first":""}"><div class="dqst">${PR.map((_,i)=>`<i class="${i+1<d.no?"on":i+1===d.no?"cur":""}"></i>`).join("")}</div>
+  <div class="dqzt">${"①②③④⑤⑥⑦⑧"[d.no-1]} ${PR[d.no-1][0]}</div>${d.mat?`<div class="dqpp">${d.mat}</div>`:""}</div>`}
 function dqTalkRender(s,body,chk){
-  const d=s.dq,[w,line,f]=s.lines[0];
+  const d=s.dq,[w,line,f]=s.lines[0],PR=d.proc||DQ_PROC;
   let main="";
-  if(d.kind==="sheet")main=`<div class="dqpp big"><div class="dqph">大問 連結精算表 <small>(単位:千円)</small></div><div class="dqsub">次の資料にもとづいて、連結第1年度(X1年4月1日〜X2年3月31日)の連結精算表を作成しなさい。</div>${d.mat}<div class="dqsub">【連結精算表】</div>${dqSheetHTML(d.ind,null,"ind")}</div>`;
-  if(d.kind==="map")main=`<div class="dqmap">${DQ_PROC.map(([n,sub],i)=>`<div class="dqmr ${i+1===d.cur?"cur":""}" style="animation-delay:${i*.08}s"><b>${"①②③④⑤⑥⑦⑧"[i]}</b><span>${n}${sub?`<small>${sub}</small>`:""}</span><em>${["資料1","資料1","資料2","資料2","資料3","資料3・4","資料5・6","表"][i]}</em></div>`).join("")}</div>`;
-  if(d.kind==="fill")main=`<div class="dqst">${DQ_PROC.map((_,i)=>`<i class="${i+1<=d.to?"on":""}"></i>`).join("")}</div><div class="dqzt">${d.end?"🎉 修正・消去欄 完成":"📋 精算表にもどる"}</div><div class="dqpp">${dqSheetHTML(null,d.adj,"adj")}</div>`;
+  if(d.kind==="sheet")main=`<div class="dqpp big"><div class="dqph">大問 連結精算表 <small>(単位:千円)</small></div><div class="dqsub">次の資料にもとづいて、${d.lead||"連結第1年度(X1年4月1日〜X2年3月31日)"}の連結精算表を作成しなさい。</div>${d.mat}<div class="dqsub">【連結精算表】</div>${dqSheetHTML(d.ind,null,"ind",d.rows)}</div>`;
+  if(d.kind==="map")main=`<div class="dqmap">${PR.map(([n,sub,rf],i)=>`<div class="dqmr ${i+1===d.cur?"cur":""}" style="animation-delay:${i*.08}s"><b>${"①②③④⑤⑥⑦⑧"[i]}</b><span>${n}${sub?`<small>${sub}</small>`:""}</span><em>${rf}</em></div>`).join("")}</div>`;
+  if(d.kind==="tt")main=`<div class="dqzt">🗓 タイムテーブル</div><div class="dqpp">${dqTT(d.tt,d.upto)}</div>`;
+  if(d.kind==="fill")main=`<div class="dqst">${PR.map((_,i)=>`<i class="${i+1<=d.to?"on":""}"></i>`).join("")}</div><div class="dqzt">${d.end?"🎉 修正・消去欄 完成":"📋 精算表にもどる"}</div><div class="dqpp">${dqSheetHTML(null,d.adj,"adj",d.rows)}</div>`;
   body.innerHTML=`<div class="rdtag">📜 大問チャレンジ</div>${main}<div class="rdl">${castFace(w,f)}<div class="rdbb"></div></div>`;
   if(d.kind==="sheet"){const pp=body.querySelector(".dqpp");pp.classList.add("dqin")}
   body.querySelectorAll(".dqtb .nw").forEach((e,i)=>e.style.animationDelay=(.3+i*.12)+"s");
@@ -2136,7 +2137,85 @@ function dqTalkRender(s,body,chk){
   chk.onclick=()=>{se("key","IN");if(!tw.done){tw.skip();return}rdNext()};
 }
 function dqHas(){return!!(REC.dmSave&&REC.dmSave.P)}
-ROAD2.find(c=>c.id==="k12").lessons.push({id:"k12dq",name:"大問チャレンジ",dq:1,make:(lv,P)=>dqSteps(P||dqGen(lv))});
+/* ----- 大問 連結2年目(タイムテーブル方式) ----- */
+const DQ2_PROC=[["タイムテーブルを書く","S社の資本の動き","資料1・2"],["開始仕訳","前期までをまとめて","表"],["のれんの償却","当期分","資料1"],["子会社の利益の振替","当期分","資料2"],["配当の修正","当期分","資料2"],["内部取引の相殺","売上・債権","資料3"],["未実現利益","期首と期末","資料4"],["連結の列を集計","","表"]];
+const DQ2_ROWS=[["貸借対照表"],["売掛金","BS"],["商品","BS"],["のれん","BS"],["子会社株式","BS"],["買掛金","BS"],["非支配株主持分","BS"],
+  ["損益計算書"],["売上高","PL"],["売上原価","PL"],["のれん償却","PL"],["受取配当金","PL"],["非支配株主に帰属する当期純利益","PL"],
+  ["株主資本等変動計算書"],["資本金期首残高","SS"],["資本剰余金期首残高","SS"],["利益剰余金期首残高","SS"],["剰余金の配当","SS"]];
+function dq2Gen(lv){
+  const R=(a,b,u)=>(a+Math.floor(Math.random()*(b-a+1)))*(u||1000);
+  const P={y2:1,pct:rpick([60,70,80]),C:R(5,15,10000),RE0:R(4,10,10000),gw:R(5,30),NI1:R(20,50),D1:R(5,15),NI2:R(25,60),D2:R(8,20),AR:R(4,10,10000),SALES:R(30,70,10000),INV0:R(3,10,4000),INV1:R(5,15,4000),rate:rpick([20,25,30]),lv:lv||0};
+  P.CS=P.C/2;const eq0=P.C+P.CS+P.RE0;P.cost=eq0*P.pct/100+P.gw;P.RE1=P.RE0+P.NI1-P.D1;P.RE2=P.RE1+P.NI2-P.D2;
+  const ar=R(200,400),ps=P.SALES+R(2000,3500),ss=R(800,1600);
+  P.ind={売掛金:[P.AR+ar,R(80,200)],商品:[R(150,300),P.INV1+R(10,40)],のれん:[0,0],子会社株式:[P.cost,0],買掛金:[R(150,250),P.AR+R(30,80)],非支配株主持分:[0,0],
+    売上高:[ps,ss],売上原価:[Math.round(ps*.6/1000)*1000,Math.max(P.SALES+P.INV1,Math.round(ss*.65/1000)*1000)],のれん償却:[0,0],受取配当金:[P.D2*P.pct/100+R(0,20),0],非支配株主に帰属する当期純利益:[0,0],
+    資本金期首残高:[R(80,120,10000),P.C],資本剰余金期首残高:[R(20,40,10000),P.CS],利益剰余金期首残高:[R(100,160,10000),P.RE1],剰余金の配当:[R(50,100),P.D2]};
+  return P}
+function dq2Mat(P,refs,hl){
+  hl=hl||[];const f=(k,v,suf)=>`<span class="${hl.includes(k)?"dqhl":"dqn"}">${v}${suf||""}</span>`,y=k=>f(k,yn(P[k]));
+  const M={1:`P社はX1年3月31日にS社の発行済株式の${f("pct",P.pct,"%")}を${y("cost")}で取得し、支配を獲得した。この日のS社の純資産は、資本金${y("C")}、資本剰余金${y("CS")}、利益剰余金${y("RE0")}。のれんは翌年度から${f("ten",10,"年")}で定額法により償却する。`,
+    2:`S社の当期純利益と配当:X1年度 当期純利益${y("NI1")}・配当${y("D1")}、X2年度 当期純利益${y("NI2")}・配当${y("D2")}。`,
+    3:`X2年度、P社はS社に商品を販売している。売上高${y("SALES")}、期末のS社への売掛金${y("AR")}。`,
+    4:`S社の商品のうちP社から仕入れたもの:期首${y("INV0")}、期末${y("INV1")}。P社の売上総利益率は${f("rate",P.rate,"%")}。`};
+  return refs.map(i=>`<div class="dqmi"><b>${i}.</b>${M[i]}</div>`).join("")}
+/* タイムテーブルの表。upto=何列目まで数字を見せるか(1〜3) */
+function dq2TT(P){const np=100-P.pct,eq=[P.C+P.CS+P.RE0,P.C+P.CS+P.RE1,P.C+P.CS+P.RE2],am=P.gw/10;
+  return{eq,nci:eq.map(e=>e*np/100),gwv:[P.gw,P.gw-am,P.gw-am*2],np,am}}
+function dqTT(tt,upto){const c=i=>i<upto;const v=(i,x)=>c(i)?(typeof x==="number"?yn(x):x):"";
+  return`<div class="dqtt"><table class="dqtb tt"><thead><tr><th></th>${tt.cols.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${tt.rows.map(r=>`<tr class="${r[4]||""}"><td>${r[0]}</td>${[1,2,3].map(i=>`<td class="n">${v(i-1,r[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function dq2Steps(P){
+  const pct=P.pct,{eq,nci,gwv,np,am}=dq2TT(P),nciNI=P.NI2*np/100,dp=P.D2*pct/100,dn=P.D2-dp,u0=P.INV0*P.rate/100,u1=P.INV1*P.rate/100;
+  const reOpen=P.RE1-(P.RE1-P.RE0)*pct/100+am;
+  const out=[],ADJ=[];let first=0;const base={proc:DQ2_PROC};
+  const Z=(st,refs,hl)=>{const d={no:st,mat:dq2Mat(P,refs,hl),first:first!==st,proc:DQ2_PROC};first=st;return d};
+  const MAP={資本金:"資本金期首残高",資本剰余金:"資本剰余金期首残高",利益剰余金:"利益剰余金期首残高"};
+  const add=(s,st,refs,hl)=>{s.dm=Z(st,refs,hl);s.dqP=1;out.push(s);if(s.t==="jr"){s.L.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"L",v:x[1]}));s.R.forEach(x=>ADJ.push({st,row:MAP[x[0]]||x[0],sd:"R",v:x[1]}))}return s};
+  const talk=(kind,o,line)=>out.push(Object.assign(TALK([["tencho",line,"nikkori"]],null),{dq:Object.assign({kind,rows:DQ2_ROWS},base,o)}));
+  const TT={cols:["X1.3.31<br><small>支配獲得</small>","X2.3.31<br><small>前期末</small>","X3.3.31<br><small>当期末</small>"],rows:[
+    ["資本金",P.C,P.C,P.C],["資本剰余金",P.CS,P.CS,P.CS],["利益剰余金",P.RE0,P.RE1,P.RE2],
+    ["",`<small>当期純利益</small>`,`<small>+${yn(P.NI1)} −配当${yn(P.D1)}</small>`,`<small>+${yn(P.NI2)} −配当${yn(P.D2)}</small>`,"note"],
+    ["合計",eq[0],eq[1],eq[2],"tot"],[`非支配株主持分(${np}%)`,nci[0],nci[1],nci[2],"nci"],["のれん",gwv[0],gwv[1],gwv[2],"gw"]]};
+  talk("sheet",{mat:dq2Mat(P,[1,2,3,4]),lead:"連結第2年度(X2年4月1日〜X3年3月31日)",ind:P.ind},"今日は連結の2年目だよ。2年目からは、前の年までの仕訳もまとめて書かなきゃいけない。だから<b>タイムテーブル</b>を使うんだ。");
+  talk("map",{cur:1},"いちばん最初に、S社の資本の動きを1枚の表にまとめる。これがタイムテーブル。あとの仕訳は、ほとんどこの表から読み取れるよ。");
+  talk("tt",{tt:TT,upto:0},"左から「支配獲得日」「前期末」「当期末」の3つの時点を並べて、S社の資本金・資本剰余金・利益剰余金を書く。下には非支配株主持分とのれんを書くよ。");
+  const ttStep=(col,blanks,q,ex,hl,refs)=>{const rows=TT.rows.filter(r=>r[0]).map(r=>{const o=[r[0]];for(let i=1;i<=3;i++){if(i-1===col&&blanks.includes(r[0].replace(/\(.*/,"")))o.push({a:r[i]});else if(i-1<=col)o.push(r[i]);else o.push("")}return o});
+    return add({t:"tbl",title:"タイムテーブル",q,cols:["",...TT.cols.map(c=>c.replace(/<br>.*$/,""))],rows,ex},1,refs,hl)};
+  ttStep(0,["合計","非支配株主持分","のれん"],`まず<b>支配獲得日</b>の列。合計を出して、非支配株主持分(${np}%)と、のれん(取得原価 ${yn(P.cost)} − P社の持分)を出そう。`,
+    `合計 ${yn(eq[0])}、非支配 ${yn(eq[0])}×${np}%=${yn(nci[0])}、のれん ${yn(P.cost)}−${yn(eq[0])}×${pct}%=${yn(P.gw)}`,["C","CS","RE0","cost","pct"],[1]);
+  ttStep(1,["利益剰余金","合計","非支配株主持分","のれん"],`次は<b>前期末</b>。利益剰余金は X1年度の当期純利益を足して配当を引く。のれんは1年分(1/10)償却した残り。`,
+    `利益剰余金 ${yn(P.RE0)}+${yn(P.NI1)}−${yn(P.D1)}=${yn(P.RE1)}、非支配 ${yn(eq[1])}×${np}%=${yn(nci[1])}、のれん ${yn(P.gw)}−${yn(am)}=${yn(gwv[1])}`,["NI1","D1"],[2]);
+  ttStep(2,["利益剰余金","合計","非支配株主持分","のれん"],`最後に<b>当期末</b>。同じように X2年度の数字で動かそう。`,
+    `利益剰余金 ${yn(P.RE1)}+${yn(P.NI2)}−${yn(P.D2)}=${yn(P.RE2)}、非支配 ${yn(eq[2])}×${np}%=${yn(nci[2])}、のれん ${yn(gwv[1])}−${yn(am)}=${yn(gwv[2])}`,["NI2","D2"],[2]);
+  talk("tt",{tt:TT,upto:3},"タイムテーブルの完成!<b>前期末の列</b>を見れば開始仕訳が書ける。<b>前期末→当期末の動き</b>が、当期の仕訳になるんだよ。");
+  add(CALC(`開始仕訳の「利益剰余金」は?(前期末の利益剰余金 − 増えたぶんのうちP社の持分${pct}% + 前期までのれん償却)`,"開始仕訳の利益剰余金",reOpen,`${yn(P.RE1)}−(${yn(P.RE1)}−${yn(P.RE0)})×${pct}%+${yn(am)}=${yn(reOpen)}`),2,[],[]);
+  out[out.length-1].dm.mat=`<div class="dqmi">タイムテーブルの<b>前期末</b>:資本金 <span class="dqhl">${yn(P.C)}</span>・資本剰余金 <span class="dqhl">${yn(P.CS)}</span>・利益剰余金 <span class="dqhl">${yn(P.RE1)}</span>(支配獲得日 ${yn(P.RE0)})/ 非支配株主持分 <span class="dqhl">${yn(nci[1])}</span> / のれん <span class="dqhl">${yn(gwv[1])}</span></div>`;
+  add(JR("開始仕訳を完成させよう(前期までの連結修正をまとめたもの)。",[["資本金",P.C],["資本剰余金",P.CS],["利益剰余金",reOpen],["のれん",gwv[1]]],[["子会社株式",P.cost],["非支配株主持分",nci[1]]],["受取配当金"],[P.RE1,P.gw]),2,[],[]);
+  out[out.length-1].dm.mat=out[out.length-2].dm.mat;
+  talk("fill",{from:2,to:2},"開始仕訳は「1年目の仕訳を全部、利益剰余金にまとめたもの」。のれんは前期末の残り、非支配株主持分も前期末の金額になるね。");
+  add(JR(`当期ののれん償却の仕訳は?(のれん ${yn(P.gw)}・10年)`,[["のれん償却",am]],[["のれん",am]],["利益剰余金"],[P.gw]),3,[1],["ten","gw"]);
+  add(CALC(`X2年度のS社の当期純利益のうち、非支配株主(${np}%)のぶんは?`,"非支配株主に帰属する当期純利益",nciNI,`${yn(P.NI2)}×${np}%=${yn(nciNI)}`),4,[2],["NI2"]);
+  add(JR("当期純利益を非支配株主に振り替える仕訳は?",[["非支配株主に帰属する当期純利益",nciNI]],[["非支配株主持分",nciNI]],["利益剰余金"]),4,[2],["NI2"]);
+  add(JR(`X2年度の配当 ${yn(P.D2)} を修正する仕訳は?(P社の持分${pct}%)`,[["受取配当金",dp],["非支配株主持分",dn]],[["剰余金の配当",P.D2]],["のれん"]),5,[2],["D2"]);
+  talk("fill",{from:3,to:5},`非支配株主持分を見てごらん。前期末 ${yn(nci[1])} に、利益のぶん ${yn(nciNI)} を足して、配当のぶん ${yn(dn)} を引くと ${yn(nci[2])}。タイムテーブルの当期末と同じだね!`);
+  add(JR("P社からS社への売上高と、S社の仕入(売上原価)を相殺する仕訳は?",[["売上高",P.SALES]],[["売上原価",P.SALES]],["売掛金"]),6,[3],["SALES"]);
+  add(JR("P社とS社の間の売掛金・買掛金を相殺する仕訳は?",[["買掛金",P.AR]],[["売掛金",P.AR]],["売上高"]),6,[3],["AR"]);
+  add(CALC("期首商品に含まれる未実現利益は?","期首の未実現利益",u0,`${yn(P.INV0)}×${P.rate}%=${yn(u0)}`),7,[4],["INV0","rate"]);
+  add(JR("期首の未実現利益の仕訳は?(前期に消した利益が、当期に売れて実現する。開始仕訳と実現をまとめた形)",[["利益剰余金",u0]],[["売上原価",u0]],["商品"]),7,[4],["INV0","rate"]);
+  add(CALC("期末商品に含まれる未実現利益は?","期末の未実現利益",u1,`${yn(P.INV1)}×${P.rate}%=${yn(u1)}`),7,[4],["INV1","rate"]);
+  add(JR("期末の未実現利益を消去する仕訳は?",[["売上原価",u1]],[["商品",u1]],["利益剰余金"]),7,[4],["INV1","rate"]);
+  talk("fill",{from:6,to:7},"期首のぶんは売上原価を<b>減らし</b>、期末のぶんは売上原価を<b>増やす</b>。ここが2年目でいちばんまちがえやすいところさね。");
+  const adjOf=row=>ADJ.filter(a=>a.row===row).map(a=>(a.sd==="L"?"借":"貸")+yn(a.v)).join(" ")||"―";
+  const sum=(row,plusL)=>{const [p,s]=P.ind[row];return p+s+ADJ.filter(a=>a.row===row).reduce((t,a)=>t+((a.sd==="L")===plusL?a.v:-a.v),0)};
+  const trow=(row,plusL)=>[row,P.ind[row][0],P.ind[row][1],adjOf(row),{a:sum(row,plusL)}];
+  const tq="P社+S社に修正・消去欄を足し引きして、連結の列をうめよう。資産・費用は<b>借で+、貸で−</b>。負債・純資産・収益は<b>貸で+、借で−</b>。";
+  add({t:"tbl",title:"連結貸借対照表",q:tq,cols:["科目","P社","S社","修正・消去","連結"],rows:[trow("売掛金",true),trow("商品",true),trow("のれん",true),trow("非支配株主持分",false)],
+    ex:`のれん ${yn(gwv[1])}−${yn(am)}=${yn(gwv[2])}(タイムテーブルの当期末と同じ) / 非支配株主持分 ${yn(nci[1])}+${yn(nciNI)}−${yn(dn)}=${yn(nci[2])}`},8,[],[]);
+  add({t:"tbl",title:"連結損益計算書",q:tq,cols:["科目","P社","S社","修正・消去","連結"],rows:[trow("売上高",false),trow("売上原価",true),trow("のれん償却",true),trow("非支配株主に帰属する当期純利益",true)],
+    ex:`売上原価は、相殺で${yn(P.SALES)}減り、期首の未実現で${yn(u0)}減り、期末の未実現で${yn(u1)}増える`},8,[],[]);
+  talk("fill",{from:1,to:7,end:1},"よくやったね!2年目は<b>タイムテーブル → 開始仕訳 → 当期の仕訳</b>。のれんと非支配株主持分は、最後にタイムテーブルの当期末と一致するか確かめるクセをつけるんだよ。");
+  out.forEach(s=>{if(s.dq&&s.dq.kind==="fill")s.dq.adj=ADJ.filter(a=>a.st<=s.dq.to).map(a=>Object.assign({nw:a.st>=s.dq.from&&!s.dq.end},a))});
+  return out}
+ROAD2.find(c=>c.id==="k12").lessons.push({id:"k12dq",name:"大問チャレンジ",sub:"連結精算表(第1年度)",dq:1,gen:dqGen,make:(lv,P)=>dqSteps(P||dqGen(lv))},{id:"k12dq2",name:"大問 連結2年目",sub:"連結精算表(第2年度)・タイムテーブル",dq:1,gen:dq2Gen,make:(lv,P)=>dq2Steps(P||dq2Gen(lv))});
 /* ---------- 工業簿記 ---------- */
 K2({id:"k13",no:13,month:"工場編",title:"工業簿記のしくみ",story:"よね屋がオリジナル商品の工場を作った!材料・労務・経費で製品の原価を計算しよう。",color:"#8a5a14",lessons:[
  {id:"k13l1",name:"材料費",make:lv=>{const q=r10(10,50)*10,p=r10(10,50),fr=q*rnd(1,5),cost=q*p+fr,dq=Math.round(q*.7/10)*10,iq=Math.round(q*.2/10)*10,u=cost/q,pp=p+rpick([-3,-2,2,3])*1;return[
@@ -2575,7 +2654,7 @@ function rdStartModal(ci,li){
   }
   const l=ch.lessons[li],cr=r.done[l.id]||0;
   if(l.dq){const sv=REC.dmSave&&REC.dmSave.lid===l.id?REC.dmSave:null;
-    const m=modal(`<div class="rdmh">📜 大問チャレンジ</div><div class="rdmt">連結精算表(第1年度)</div><div class="rdcr big">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div><div class="rdmd">本番形式の大問を、<b>解く順番どおり</b>に8ステップで解こう。目安10分。<br>途中でやめても続きから再開できるよ。数字は毎回変わるよ。</div>${sv?`<button class="big gold" id="rres">続きから(${sv.i+1}/${sv.n||"?"})</button>`:""}<button class="big ${sv?"sec":""}" id="rgo">${sv?"新しい問題で最初から":cr?"もう一度":"スタート"}</button><button class="big sec" id="rno">やめる</button>`);
+    const m=modal(`<div class="rdmh">📜 大問チャレンジ</div><div class="rdmt">${l.sub}</div><div class="rdcr big">${"★".repeat(Math.min(cr,5))}${"☆".repeat(5-Math.min(cr,5))}</div><div class="rdmd">本番形式の大問を、<b>解く順番どおり</b>に8ステップで解こう。目安10分。<br>途中でやめても続きから再開できるよ。数字は毎回変わるよ。</div>${sv?`<button class="big gold" id="rres">続きから(${sv.i+1}/${sv.n||"?"})</button>`:""}<button class="big ${sv?"sec":""}" id="rgo">${sv?"新しい問題で最初から":cr?"もう一度":"スタート"}</button><button class="big sec" id="rno">やめる</button>`);
     const rr=m.querySelector("#rres");if(rr)rr.onclick=()=>{m.remove();rdRun({kind:"lesson",ci,li,resume:1})};
     m.querySelector("#rgo").onclick=()=>{m.remove();rdRun({kind:"lesson",ci,li})};m.querySelector("#rno").onclick=()=>m.remove();return}
   const m=modal(`<div class="rdmh">第${ch.no}章 レッスン${li+1}</div><div class="rdmt">${l.name}</div>
@@ -2590,7 +2669,7 @@ let RD=null;
 function rdRun(o){
   audioInit();const r=rdInit();let steps=[],title="",hp=5;
   if(o.kind==="lesson"&&batt()<=0){battModal(()=>rdRun(o));return}
-  if(o.kind==="lesson"){hp=batt();const l=ROAD[o.ci].lessons[o.li];if(l.dq){const sv=REC.dmSave;o.dqP=o.resume&&sv&&sv.lid===l.id?sv.P:dqGen(Math.min(r.done[l.id]||0,4));steps=l.make(0,o.dqP).map(s=>(s.lid=l.id,s))}else steps=l.make(Math.min(r.done[l.id]||0,4)).map(s=>(s.lid=l.id,s));title=l.name;
+  if(o.kind==="lesson"){hp=batt();const l=ROAD[o.ci].lessons[o.li];if(l.dq){const sv=REC.dmSave;o.dqP=o.resume&&sv&&sv.lid===l.id?sv.P:l.gen(Math.min(r.done[l.id]||0,4));steps=l.make(0,o.dqP).map(s=>(s.lid=l.id,s))}else steps=l.make(Math.min(r.done[l.id]||0,4)).map(s=>(s.lid=l.id,s));title=l.name;
     const ch=ROAD[o.ci],sc=(ROAD===ROAD2&&STORY2[ch.id])||(ROAD===ROAD1&&STORY1[ch.id]);r.story=r.story||{};if(sc&&o.li===0&&!r.story[ch.id]){r.story[ch.id]=1;saveRec();steps.unshift(TALK(sc,null))}}
   else if(o.kind==="boss"){const ch=ROAD[o.ci];let pool=[];ch.lessons.filter(l=>!l.dq).forEach(l=>pool=pool.concat(l.make(2).filter(s=>s.t!=="talk").map(s=>(s.lid=l.id,s))));steps=rshuf(pool).slice(0,8);title="ボス戦";hp=3}
   else if(o.kind==="exam"){o.gr=o.gr||r.grade||"3";steps=examSteps(o.gr);title=EXAMS[o.gr].title;hp=999}
